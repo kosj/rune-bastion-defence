@@ -131,7 +131,7 @@ func _engage(delta: float) -> void:
 			_atk_cd = atk_rate
 			var spd := maxf(model.anim_length("attack") / maxf(atk_rate * 0.85, 0.3), 0.9)
 			model.play("attack", spd, 0.06, true)
-			_impact = CharacterModel.ATTACK_IMPACT / spd
+			_impact = model.attack_impact() / spd
 		if _impact > 0.0:
 			_impact -= delta
 			if _impact <= 0.0 and is_instance_valid(target) and target.alive:

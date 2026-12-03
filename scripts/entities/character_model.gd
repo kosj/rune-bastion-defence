@@ -3,9 +3,21 @@ extends Node3D
 ## Wraps an imported VARCO character (skeleton + AnimationPlayer) with weapons, tint and helpers.
 
 const LOOPING := ["idle", "run", "roar_loop"]
-## Some VARCO motion clips (jog_looping) are authored facing sideways; correct per clip.
-const YAW_FIX := {"hero": {"run": 90.0}, "footman": {"run": 90.0}, "goblin": {"run": 90.0}, "sapper": {"run": 90.0}, "sera": {"run": 90.0}, "ranger": {"run": 90.0}, "orc": {"attack": -90.0}, "ogre": {"roar": -90.0}}
-const ATTACK_IMPACT := 0.62  # seconds into the trimmed attack clip
+## Some VARCO motion clips are authored facing sideways (jog_looping, the brutes' roar; the
+## skeleton's run turns its hips 80 deg): degrees each clip is turned so the body faces the way the
+## unit goes, measured from the hips and shoulders (test_runner facing=wide). The turn is baked into
+## the clip (_turn_clip), so blending from one clip to the next stays in one frame: turning the
+## whole model per clip instead spun units by 90 deg whenever they started or stopped running.
+const YAW_FIX := {"hero": {"run": 90.0}, "footman": {"run": 90.0}, "goblin": {"run": 90.0}, "sapper": {"run": 90.0}, "sera": {"run": 90.0}, "ranger": {"run": 90.0}, "ogre": {"roar": -90.0}, "troll": {"roar": -90.0}, "skeleton_knight": {"run": 80.0}}
+## The blow lands this long after the swing starts. merge_character.py cut each attack clip to
+## 0.62 s before and 0.42 s after the hands' fastest moment, but the export keeps the cut's start
+## as a held pose (0.43 s for the humanoids, ~2 s for the brutes): see attack_impact().
+const ATTACK_IMPACT := 0.62
+## An attack whose held start is longer than this is a bad cut (the orc's swing sat 19.6 s into
+## its source action, so it held its first pose for 19.6 s and swung in the last instant: it read
+## as a frozen stance facing away). Its swing is moved to start after the humanoids' 0.43 s hold.
+const MAX_HOLD := 5.0
+const STD_HOLD := 0.43
 
 static var _prepared := {}
 ## Off for before/after review captures (test_runner noidlelife=1).
@@ -23,7 +35,6 @@ var flash := 0.0
 var _flash_mat: StandardMaterial3D
 var _base_mat: Material
 var _inst: Node3D
-var _yaw_target := 0.0
 var _blob := false  # wants a contact shadow in the shared BlobLayer (one draw call for all units)
 var _blob_size := 1.0
 var _wrist := 0.0  # IdleLife's turn of a sword hand at rest (GRIPS)
@@ -137,6 +148,52 @@ func _prepare_anims(key: String) -> void:
 			a.loop_mode = Animation.LOOP_LINEAR
 		else:
 			a.loop_mode = Animation.LOOP_NONE
+		if n == "attack" and _hold(a) > MAX_HOLD:
+			_shift_motion(a, _hold(a) - STD_HOLD)
+		var fix: float = YAW_FIX.get(key, {}).get(n, 0.0)
+		if fix != 0.0:
+			_turn_clip(a, deg_to_rad(fix))
+
+## Turns a clip about the vertical: the root's travel (Root position) and the body (the top rotated
+## bone: Root if the clip rotates it, else Hips, whose parent Root stays unrotated in these rigs).
+static func _turn_clip(a: Animation, yaw: float) -> void:
+	var q := Quaternion(Vector3.UP, yaw)
+	var root_rot := false
+	for t in a.get_track_count():
+		if a.track_get_type(t) == Animation.TYPE_ROTATION_3D and str(a.track_get_path(t)).ends_with(":Root"):
+			root_rot = true
+	for t in a.get_track_count():
+		var bone := str(a.track_get_path(t)).get_slice(":", 1)
+		var ty := a.track_get_type(t)
+		if ty == Animation.TYPE_POSITION_3D and (bone == "Root" or (bone == "Hips" and not root_rot)):
+			for k in a.track_get_key_count(t):
+				a.track_set_key_value(t, k, q * (a.track_get_key_value(t, k) as Vector3))
+		elif ty == Animation.TYPE_ROTATION_3D and bone == ("Root" if root_rot else "Hips"):
+			for k in a.track_get_key_count(t):
+				a.track_set_key_value(t, k, q * (a.track_get_key_value(t, k) as Quaternion))
+
+## How long an attack clip holds its first pose before the swing (the time of the first key after
+## the one at 0, over all tracks).
+static func _hold(a: Animation) -> float:
+	var t1 := INF
+	for t in a.get_track_count():
+		if a.track_get_key_count(t) > 1:
+			t1 = minf(t1, a.track_get_key_time(t, 1))
+	return t1 if t1 != INF else 0.0
+
+## Moves every key after the first earlier by `by` seconds (the first stays at 0) and shortens
+## the clip to match. (The clip is the GLB's shared resource: done once per model.)
+static func _shift_motion(a: Animation, by: float) -> void:
+	for t in a.get_track_count():
+		for k in range(1, a.track_get_key_count(t)):
+			a.track_set_key_time(t, k, a.track_get_key_time(t, k) - by)
+	a.length = maxf(a.length - by, 0.05)
+
+## Seconds into the attack clip at which the blow lands (its held start plus ATTACK_IMPACT).
+func attack_impact() -> float:
+	if anim == null or not anim.has_animation("attack"):
+		return ATTACK_IMPACT
+	return _hold(anim.get_animation("attack")) + ATTACK_IMPACT
 
 func _tinted(key: String, tint: Color) -> Material:
 	var k := key + str(tint)
@@ -238,7 +295,6 @@ func play(n: String, speed := 1.0, blend := -1.0, restart := false) -> void:
 	current = n
 	if life:
 		life.set_idle(n == "idle")
-	_yaw_target = deg_to_rad(YAW_FIX.get(model_name, {}).get(n, 0.0))
 	anim.speed_scale = speed
 	anim.play(n, blend)
 	if restart:
@@ -262,8 +318,6 @@ func hit_flash() -> void:
 	body.material_overlay = _flash_mat
 
 func _process(delta: float) -> void:
-	if _inst and absf(_inst.rotation.y - _yaw_target) > 0.001:
-		_inst.rotation.y = lerp_angle(_inst.rotation.y, _yaw_target, clampf(delta * 14.0, 0.0, 1.0))
 	if flash > 0.0:
 		flash -= delta / maxf(Engine.time_scale, 0.05)  # real time: no stuck white flash in slow motion
 		if flash <= 0.0 and body:

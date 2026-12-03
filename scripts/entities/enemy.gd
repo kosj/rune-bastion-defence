@@ -323,7 +323,7 @@ func _fight(delta: float) -> void:
 		atk_cd = rate
 		var spd := model.anim_length("attack") / maxf(rate * 0.9, 0.3)
 		model.play("attack", maxf(spd, 0.8), 0.08, true)
-		_attacking = CharacterModel.ATTACK_IMPACT / maxf(spd, 0.8)
+		_attacking = model.attack_impact() / maxf(spd, 0.8)
 		if model.anim != null and not model.has("attack"):
 			# no bite clip (wolves): slow the gait and lunge at the target instead
 			model.play("run", 0.35)
@@ -546,7 +546,7 @@ func _ranged_update(delta: float) -> bool:
 		_shot_cd = float(rd["rate"])
 		_shot_tgt = tgt
 		model.play("attack", 1.3, 0.06, true)
-		_throw_t = CharacterModel.ATTACK_IMPACT / 1.3
+		_throw_t = model.attack_impact() / 1.3
 	elif model.current == "run":
 		model.play("attack", 0.0001)
 	return true

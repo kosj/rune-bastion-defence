@@ -22,8 +22,7 @@ const FIGHTS := {
 	1: [Vector3(0.8, 0, 0.7), Vector3(2.0, 0, -1.3)],
 }
 const RUN_SPEED := 2.6
-# the VARCO attack clip the hero, the footmen and the goblins share: 1.5 s, the blow lands at 68%
-const STRIKE := 0.68
+# (the blows land at CharacterModel.attack_impact(), as in battle)
 const BOLT_COL := Color(0.72, 0.45, 1.0)
 const BOLT_HEAD := Color(0.85, 0.7, 1.0, 0.75)
 const STEEL := Color(0.85, 0.92, 1.0)    # a blow caught on a shield or a blade
@@ -266,7 +265,7 @@ func _fight(r: Dictionary, delta: float) -> void:
 	var dm: CharacterModel = r["def"]
 	match r["beat"]:
 		"swing":
-			var hit_at := 1.5 * STRIKE / 1.6
+			var hit_at := m.attack_impact() / 1.6
 			if bt >= hit_at and not r["struck"]:
 				r["struck"] = true
 				var to_m := (m.global_position - dm.global_position).normalized()
@@ -274,7 +273,7 @@ func _fight(r: Dictionary, delta: float) -> void:
 			if bt >= hit_at + 0.12:
 				_beat(r, "cut")
 		"cut":
-			var hit_at2 := 1.5 * STRIKE / 1.5
+			var hit_at2 := dm.attack_impact() / 1.5
 			if bt >= hit_at2 and not r["struck"]:
 				r["struck"] = true
 				var chest := m.global_position + Vector3(0, 0.75, 0)
@@ -290,14 +289,14 @@ func _fight(r: Dictionary, delta: float) -> void:
 					return
 				_beat(r, "reel")
 				# the defender finishes his swing, then settles back into his stance
-				r["cut_end"] = 1.5 / 1.5 - hit_at2
+				r["cut_end"] = dm.anim_length("attack") / 1.5 - hit_at2
 		"reel":
 			if r.has("cut_end"):
 				r["cut_end"] = float(r["cut_end"]) - delta
 				if float(r["cut_end"]) <= 0.0:
 					r.erase("cut_end")
 					dm.play("idle", 1.0, 0.2)
-			if bt >= 1.67 / 2.2:
+			if bt >= m.anim_length("hit") / 2.2:
 				_beat(r, "swing")
 
 func _die(r: Dictionary) -> void:

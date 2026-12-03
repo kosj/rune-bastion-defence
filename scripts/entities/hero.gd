@@ -212,7 +212,7 @@ func _engage(delta: float) -> void:
 		_atk_cd = atk_rate
 		var spd := maxf(model.anim_length("attack") / maxf(atk_rate * 0.8, 0.3), 1.0)
 		model.play("attack", spd, 0.06, true)
-		_impact = CharacterModel.ATTACK_IMPACT / spd
+		_impact = model.attack_impact() / spd
 		if not _archer():
 			LevelMain.I.fx.charge(aim_point() + Vector3(0, 0.3, 0), Color(0.5, 0.85, 1.0), _impact)
 	if _impact > 0.0:
@@ -242,7 +242,7 @@ func cast_skill() -> bool:
 		to.y = 0.0
 		if to.length() > 0.1:
 			_yaw = atan2(to.x, to.z)
-			rotation.y = _yaw
+			model.rotation.y = _yaw
 		if _archer():
 			# the clip is a long volley loop: play its opening draw fast, then the arrows fall
 			model.play("skill", 2.6, 0.08, true)
@@ -410,12 +410,15 @@ func _pierce_line() -> Array:
 			best_dir = dir
 	return [best_dir, bn, boss_in]
 
+## Turns the hero at once (a skill's aim). The model turns, not the hero node: Soldier._face turns
+## the model by _yaw too, and with the node also turned the two added up, so after a skill the
+## hero ran and fought turned away by that skill's aim.
 func _face_to(p: Vector3) -> void:
 	var to := p - global_position
 	to.y = 0.0
 	if to.length() > 0.1:
 		_yaw = atan2(to.x, to.z)
-		rotation.y = _yaw
+		model.rotation.y = _yaw
 
 func cast_skill2() -> bool:
 	if not alive or not skill2_open() or skill2_cd > 0.0 or _skill_t > 0.0 or stun_t > 0.0:

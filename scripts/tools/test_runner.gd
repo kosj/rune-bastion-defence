@@ -225,6 +225,18 @@ func _process(delta: float) -> void:
 		if args.has("herodir") and not has_meta("herodir_set"):
 			set_meta("herodir_set", true)
 			LevelMain.I.hero.model.rotation.y = deg_to_rad(float(args["herodir"]))
+	if args.has("facing") and LevelMain.I:
+		if args.has("facing_hero") and LevelMain.I.hero and t >= 2.0 and not has_meta("fh_done"):
+			# a skill aimed to the hero's side, then an order to walk somewhere else: the hero must
+			# run the way he goes (the skill used to turn the hero node and the model both)
+			set_meta("fh_done", true)
+			var H := LevelMain.I.hero
+			H._face_to(H.global_position + Vector3(6, 0, 0))
+			get_tree().create_timer(0.2).timeout.connect(func(): H.move_to(H.global_position + Vector3(-1.5, 0, -5)))
+		_facing_audit(delta)
+		if int(t / 20.0) != int((t - delta) / 20.0):
+			print("FACING_SUMMARY t=%d" % int(t))
+			_facing_summary()
 	if args.has("herocheck") and LevelMain.I and LevelMain.I.hero and t >= 1.0 and not has_meta("hc_done"):
 		set_meta("hc_done", true)
 		_hero_check()
@@ -627,6 +639,109 @@ func _process(delta: float) -> void:
 
 var _ai_cd := 0.0
 var _ai_build_i := 0
+
+# ---------------------------------------------------------------- facing audit
+# facing=1 (facing=wide: the whole map on screen): while characters run, compare the way they go
+# with the way their body faces (hips and shoulders of the skeleton, in world space). Prints a line
+# the first time a model runs more than 35 degrees off its heading (facing_log=1: every time), and
+# every 20 s a summary per model and clip: mean/max off, split into "code" (where the game points
+# the model) and "clip" (how far the clip's body turns from that: the asset, or YAW_FIX).
+# facing_hero=1: at 2 s, aims the hero sideways (a skill) and then orders him to walk elsewhere.
+# Needs a display: off-screen units do not animate (VisibleOnScreenEnabler3D), headless none do.
+# Use --fixed-fps 20 or more: with big frame steps every clip change reads as a turn.
+var _fa_prev := {}
+var _fa_stats := {}
+var _fa_t := 0.0
+
+static func _fa_bone(sk: Skeleton3D, n: String) -> Variant:
+	var i := sk.find_bone(n)
+	return (sk.global_transform * sk.get_bone_global_pose(i).origin) if i >= 0 else null
+
+static func body_yaw(m: CharacterModel) -> float:
+	if m == null or m.skel == null:
+		return NAN
+	var f := Vector3.ZERO
+	for pair in [["LeftUpLeg", "RightUpLeg"], ["LeftArm", "RightArm"]]:
+		var l = _fa_bone(m.skel, pair[0])
+		var r = _fa_bone(m.skel, pair[1])
+		if l != null and r != null:
+			f += ((l as Vector3) - (r as Vector3)).cross(Vector3.UP)
+	if f.length() < 0.001:
+		return NAN
+	return atan2(f.x, f.z)
+
+func _facing_audit(delta: float) -> void:
+	_fa_t += delta
+	if _fa_t < 0.1:
+		return
+	var dt := _fa_t
+	_fa_t = 0.0
+	var L := LevelMain.I
+	if args["facing"] == "wide":
+		# the whole map on screen, so every unit animates (see below)
+		var b: Rect2 = L.cam_rig.bounds
+		L.cam_rig.zoom = float(args.get("zoom", "40"))
+		L.cam_rig.target = Vector3(b.get_center().x, 0, b.get_center().y)
+	var who: Array = []
+	for e in L.enemies:
+		if is_instance_valid(e) and e.alive:
+			who.append([e, (e as Enemy).model, "enemy " + (e as Enemy).type])
+	for s in L.soldiers:
+		if is_instance_valid(s) and s.alive:
+			who.append([s, (s as Soldier).model, "soldier"])
+	if L.hero and is_instance_valid(L.hero) and L.hero.alive:
+		who.append([L.hero, L.hero.model, "hero"])
+	var seen := {}
+	for w in who:
+		var n: Node3D = w[0]
+		var m: CharacterModel = w[1]
+		var id := n.get_instance_id()
+		seen[id] = true
+		var p := n.global_position
+		if _fa_prev.has(id):
+			var v: Vector3 = (p - (_fa_prev[id] as Vector3)) / dt
+			v.y = 0.0
+			# (only units whose animation runs: off-screen ones are paused by their
+			# VisibleOnScreenEnabler3D and stand in their last pose; headless, that is all of them)
+			if v.length() > 0.5 and m and m.current == "run" and m.anim and m.anim.can_process():
+				var by := body_yaw(m)
+				if not is_nan(by):
+					var hd := atan2(v.x, v.z)
+					var off := rad_to_deg(wrapf(by - hd, -PI, PI))
+					# split: where the code points the model (its yaw, lagging or wrong) and how far
+					# the clip's body turns from that (the asset, or YAW_FIX)
+					var my := m.global_rotation.y
+					var code_off := rad_to_deg(wrapf(my - hd, -PI, PI))
+					var anim_off := rad_to_deg(wrapf(by - my, -PI, PI))
+					var key := "%s (%s) %s" % [w[2], m.model_name, m.current]
+					var st: Array = _fa_stats.get(key, [0, 0.0, 0.0, 0.0, 0.0])
+					st[0] += 1
+					st[1] += absf(off)
+					st[2] = maxf(st[2], absf(off))
+					st[3] += absf(code_off)
+					st[4] += absf(anim_off)
+					_fa_stats[key] = st
+					if args.has("facing_log") and absf(off) > 35.0:
+						print("FACING_LOG %s off=%+.0f code=%+.0f clip=%+.0f v=%.2f clip_pos=%.2f" % [key, off, code_off, anim_off, v.length(), m.anim.current_animation_position])
+					if absf(off) > 35.0 and not _fa_stats.has("warn " + key):
+						_fa_stats["warn " + key] = true
+						print("FACING_OFF t=%.1f %s off=%+.0f code=%+.0f clip=%+.0f" % [Time.get_ticks_msec() / 1000.0, key, off, code_off, anim_off])
+		_fa_prev[id] = p
+	for id in _fa_prev.keys():
+		if not seen.has(id):
+			_fa_prev.erase(id)
+
+func _exit_tree() -> void:
+	if args.has("facing"):
+		_facing_summary()
+
+func _facing_summary() -> void:
+	var keys := _fa_stats.keys().filter(func(k): return not (k as String).begins_with("warn "))
+	keys.sort()
+	for k in keys:
+		var st: Array = _fa_stats[k]
+		var n := maxf(float(st[0]), 1.0)
+		print("FACING %-44s n=%4d mean=%5.1f max=%5.1f  code=%5.1f clip=%5.1f" % [k, st[0], float(st[1]) / n, st[2], float(st[3]) / n, float(st[4]) / n])
 
 func _ai_tick(delta: float) -> void:
 	var L := LevelMain.I
