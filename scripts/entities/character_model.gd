@@ -8,6 +8,10 @@ const LOOPING := ["idle", "run", "roar_loop"]
 ## unit goes, measured from the hips and shoulders (test_runner facing=wide). The turn is baked into
 ## the clip (_turn_clip), so blending from one clip to the next stays in one frame: turning the
 ## whole model per clip instead spun units by 90 deg whenever they started or stopped running.
+## Whole-body pitch (degrees, + = nose down) and lift (model units) for rigs whose clips do not
+## stand on y = 0: through the wolf's gallop the skinned paws reached 0.12 (front) and 0.08 (hind)
+## below the ground, so the legs sank into it at every stride (tools: pose_tmp skinmin probe).
+const BODY_FIX := {"wolf": [0.0, 0.1]}
 const YAW_FIX := {"hero": {"run": 90.0}, "footman": {"run": 90.0}, "goblin": {"run": 90.0}, "sapper": {"run": 90.0}, "sera": {"run": 90.0}, "ranger": {"run": 90.0}, "ogre": {"roar": -90.0}, "troll": {"roar": -90.0}, "skeleton_knight": {"run": 80.0}}
 ## The blow lands this long after the swing starts. merge_character.py cut each attack clip to
 ## 0.62 s before and 0.42 s after the hands' fastest moment, but the export keeps the cut's start
@@ -38,6 +42,7 @@ var _inst: Node3D
 var _blob := false  # wants a contact shadow in the shared BlobLayer (one draw call for all units)
 var _blob_size := 1.0
 var _wrist := 0.0  # IdleLife's turn of a sword hand at rest (GRIPS)
+var _blade := []  # [blade axis in the hand bone's space, where it points at rest] (GRIPS)
 ## Height of the contact shadow above this node's origin (models lifted off their root put it lower).
 var blob_y := 0.14
 ## Flying units (gargoyles) hover above the ground: no contact shadow under them.
@@ -50,10 +55,14 @@ func setup(p_model: String, p_scale: float, tint := Color.WHITE, weapon := "") -
 	var life_amount := life.amount if is_instance_valid(life) else -1.0
 	life = null  # it belongs to the previous skeleton
 	_wrist = 0.0
+	_blade = []
 	var inst := Assets.instance(p_model)
 	_inst = inst
 	add_child(inst)
 	inst.scale = Vector3.ONE * p_scale
+	if BODY_FIX.has(p_model):
+		inst.rotation_degrees.x = float(BODY_FIX[p_model][0])
+		inst.position.y = float(BODY_FIX[p_model][1])
 	anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	skel = inst.find_child("Skeleton3D", true, false) as Skeleton3D
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -79,8 +88,14 @@ func setup(p_model: String, p_scale: float, tint := Color.WHITE, weapon := "") -
 		# "w_axe+w_shield": a weapon in the right hand and a shield on the left forearm
 		for w in weapon.split("+"):
 			attach_weapon(w, "LeftForeArm" if w == "w_shield" else "RightHand")
+	if MESH_BLADES.has(p_model) and skel and skel.find_bone("RightHand") >= 0:
+		var mb: Array = MESH_BLADES[p_model]
+		var rest := skel.get_bone_global_rest(skel.find_bone("RightHand")).basis.orthonormalized()
+		_blade = [(rest.inverse() * (mb[0] as Vector3)).normalized(), mb[1]]
 	if life_amount > 0.0:
 		add_idle_life(life_amount)
+	elif not _blade.is_empty():
+		add_idle_life(0.0)  # only the resting sword
 	_blob_size = clampf(p_scale * 0.55, 0.7, 3.0)
 	add_to_group("unit_shadow")
 	refresh_shadow()
@@ -243,8 +258,9 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 		w.basis = Basis(edge, up, edge.cross(up)).scaled(Vector3.ONE * s)
 		w.position = (g[0] as Vector3) - up * float(HANDLE[weapon]) * s
 		_wrist = float(g[2])
+		_blade = [up, g[3] if g.size() > 3 else Vector3.ZERO]
 		if life:
-			life.wrist_twist = _wrist
+			_arm_life()
 	if weapon == "w_shield":
 		w.scale = Vector3.ONE * 0.42
 		w.rotation_degrees = SHIELD_ROT
@@ -252,13 +268,20 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 
 ## Weapon hands that tools/pipeline/hand_pose.py closed into a fist ("grip"): where the handle
 ## runs through the fist and which way its thumb side points, in the Hand bone's space (from the
-## tool's log: "grip centre (bone space)", "toward the thumb"), and how far IdleLife turns the
-## hand over at rest (degrees about the forearm: the blade hangs point-down by the leg).
+## tool's log: "grip centre (bone space)", "toward the thumb"), how far IdleLife turns the hand
+## over at rest (degrees about the forearm) and where the blade then points at rest (model space:
+## faces +Z, left is +X; the wrist bends to it). Kael's idle clip holds the sword across the
+## thighs; turned over it hung straight down onto his foot. At rest it now points forward and a
+## little out, the tip about a stride in front of the right foot.
 const GRIPS := {
-	"hero": [Vector3(0.0071, 0.0324, -0.0243), Vector3(-1, 0, 0), -75.0],
+	"hero": [Vector3(0.0071, 0.0324, -0.0243), Vector3(-1, 0, 0), -75.0, Vector3(-0.3, -0.8, 0.52)],
 	"shade": [Vector3(0.0055, 0.0179, -0.0004), Vector3(1, 0, 0), 0.0],
 }
 const GRIP_SLANT := deg_to_rad(40.0)
+## Swords modelled into the character's mesh (the barracks footman): the blade's direction in the
+## rest pose (model space, from the hand to the tip, measured on the mesh) and where it points
+## while the idle clip plays. The footman's idle clip held it straight out sideways at the hip.
+const MESH_BLADES := {"footman": [Vector3(-0.55, 0.0, 0.84), Vector3(-0.32, -0.78, 0.54)]}
 ## The middle of each bladed weapon's handle along its length (model units, before scaling).
 const HANDLE := {"w_sword": 0.035, "w_dagger": -0.015}
 const WEAPON_ROT := Vector3(-90, 0, 0)
@@ -267,13 +290,19 @@ const WEAPON_POS := Vector3(0.0, 0.04, 0.0)
 const SHIELD_ROT := Vector3.ZERO
 const SHIELD_POS := Vector3(0.0, 0.12, 0.05)
 
+func _arm_life() -> void:
+	life.wrist_twist = _wrist
+	if _blade.size() == 2:
+		life.blade_in_hand = _blade[0]
+		life.blade_rest = _blade[1]
+
 ## Adds IdleLife to the skeleton (after the AnimationPlayer's pose).
 func add_idle_life(amount := 1.0) -> void:
-	if skel == null or life != null or not life_enabled:
+	if skel == null or life != null or (not life_enabled and amount > 0.0):
 		return
 	life = IdleLife.new()
 	life.amount = amount
-	life.wrist_twist = _wrist
+	_arm_life()
 	skel.add_child(life)
 	life.set_idle(current == "idle")
 

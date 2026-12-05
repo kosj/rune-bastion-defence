@@ -147,7 +147,10 @@ func setup(p_type: String, p_path: LanePath, hp_mult: float) -> void:
 		model.blob_y = 0.14 - model.position.y
 	if flying:
 		model.rotation_degrees.x = 8.0
-	# clip playback per metre travelled (gallops cover far more ground per cycle than a jog)
+	# clip playback per metre travelled (gallops cover far more ground per cycle than a jog). The
+	# wolf's gallop moves a planted paw back at about 9 m/s at playback 1 (scale 1.5), so its 3.9 m/s
+	# needs about 0.45: at the old 1.64 its paws slid 3.7 times faster than the ground and the legs
+	# churned in place
 	_anim_base = float(d.get("anim_k", 1.0 / sc * 1.7))
 	model.play("run", clampf(speed * _anim_base, 0.5, 2.6))
 	_update_transform(0.0)

@@ -89,4 +89,8 @@ python3 "$H/hand_pose.py" $C/shade.glb $C/shade.glb --left relaxed --right grip 
 # tower archers and mages too (the footman's hands already close on his sword and shield)
 python3 "$H/hand_pose.py" $C/archer_unit.glb $C/archer_unit.glb | grep WROTE
 python3 "$H/hand_pose.py" $C/mage_unit.glb $C/mage_unit.glb | grep WROTE
+# the footman's sword grip (and the shield hand's grip) ran on through the fist as a second blade:
+# cut back to a pommel stub - trim_spike.py
+python3 "$H/trim_spike.py" $C/footman.glb $C/footman.glb RightHand 0,0,-1 0.05 0.025
+python3 "$H/trim_spike.py" $C/footman.glb $C/footman.glb LeftHand 0.25,0,-0.96 0.05 0.02
 echo ALL_DONE

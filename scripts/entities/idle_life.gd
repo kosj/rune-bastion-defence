@@ -22,6 +22,11 @@ var want := false
 ## closely (in and out with the clip's own blend) and starts at full weight, so the title's
 ## pre-rendered picture and the live scene match.
 var wrist_twist := 0.0
+## Then the wrist bends so the blade points this way at rest (skeleton space: the model faces +Z,
+## its left is +X), given the blade's axis in the hand bone's space (both set by CharacterModel).
+## Turning the forearm alone leaves the blade hanging straight down onto the foot.
+var blade_rest := Vector3.ZERO
+var blade_in_hand := Vector3.ZERO
 var _ww := -1.0
 
 var _w := 0.0
@@ -74,6 +79,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			var hy := sk.get_bone_global_pose(hb).basis.y.normalized()  # along the forearm
 			_rot(sk, "RightHand", hy, deg_to_rad(wrist_twist) * _ww)
 	if _w <= 0.0:
+		_aim_blade(sk)
 		if _ww <= 0.0:
 			active = false
 		return
@@ -130,6 +136,21 @@ func _process_modification_with_delta(delta: float) -> void:
 	_rot(sk, "Head", Vector3.UP, _look.x * 0.5 * k)
 	_rot(sk, "Head", Vector3.RIGHT, _look.y * 0.6 * k + 1.6 * b * d)
 	_rot(sk, "Head", Vector3.BACK, 1.4 * s * d - _look.x * 0.08 * k)  # a slight tilt into the turn
+	_aim_blade(sk)
+
+## The wrist bend of blade_rest, last (after the arm has moved), with the pose weight.
+func _aim_blade(sk: Skeleton3D) -> void:
+	if blade_rest == Vector3.ZERO or blade_in_hand == Vector3.ZERO or _ww <= 0.0:
+		return
+	var hb := _bone("RightHand")
+	if hb < 0:
+		return
+	var cur := (sk.get_bone_global_pose(hb).basis.get_rotation_quaternion() * blade_in_hand).normalized()
+	var to := blade_rest.normalized()
+	var axis := cur.cross(to)
+	if axis.length() < 0.0001:
+		return
+	_rot(sk, "RightHand", axis.normalized(), cur.angle_to(to) * _ww)
 
 ## Now and then a new place to look at (often straight ahead again), reached with a damped spring:
 ## quick to start, soft to settle, like a real turn of the head.

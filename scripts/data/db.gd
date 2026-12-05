@@ -84,7 +84,7 @@ const ENEMIES := {
 	"goblin": {"name": "고블린 약탈자", "model": "goblin", "hp": 30, "speed": 2.4, "armor": 0.0, "mr": 0.0,
 		"gold": 5, "lives": 1, "dmg": [1, 3], "atk_rate": 1.0, "scale": 1.4, "desc": "약하지만 떼로 몰려온다 → 포병"},
 	"wolf": {"name": "다이어 울프", "model": "wolf", "hp": 40, "speed": 3.9, "armor": 0.0, "mr": 0.0,
-		"gold": 6, "lives": 1, "dmg": [2, 4], "atk_rate": 0.8, "scale": 1.5, "anim_k": 0.42, "desc": "매우 빠름 → 병영으로 막고 서리로 둔화"},
+		"gold": 6, "lives": 1, "dmg": [2, 4], "atk_rate": 0.8, "scale": 1.5, "anim_k": 0.128, "desc": "매우 빠름 → 병영으로 막고 서리로 둔화"},
 	"shaman": {"name": "고블린 주술사", "model": "goblin", "hp": 60, "speed": 2.0, "armor": 0.0, "mr": 0.6,
 		"gold": 10, "lives": 1, "dmg": [2, 4], "atk_rate": 1.2, "scale": 1.5, "tint": Color(0.75, 0.5, 1.0),
 		"heal": 14.0, "desc": "주변 적 치유, 마법 저항 → 궁수·포병"},
