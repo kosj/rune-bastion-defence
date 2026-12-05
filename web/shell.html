@@ -61,10 +61,12 @@ $GODOT_HEAD_INCLUDE
 <script>
 // --- loader: the engine and the packs ship compressed in parts (*.gz.bin, plus *.br.bin where
 // Brotli pays off), inflated in the browser with DecompressionStream. Brotli is used where the
-// browser inflates it natively (Safari 18.4+, Firefox 147+), gzip elsewhere. ---
+// browser inflates it natively (Safari 18.4+, Firefox 147+), gzip elsewhere. "plain" entries
+// (tools/itch_package.py: hosts such as itch.io that compress on their own) are single files
+// fetched as they are. ---
 const RB_BUILD = "$RB_BUILD_ID";
 (function () {
-  const GZ = $RB_GZ_MAP;      // file -> {parts, size, gz, mime, br: {parts, gz}}
+  const GZ = $RB_GZ_MAP;      // file -> {parts, size, gz, mime, br: {parts, gz}, plain}
   const CHUNKS = $RB_CHUNKS;  // download chunks after the core pack, in order (scripts/data/pack_chunks.gd)
   window.RB_GZ = GZ;
   const canInflate = (f) => { try { new DecompressionStream(f); return true; } catch (e) { return false; } };
@@ -90,13 +92,15 @@ const RB_BUILD = "$RB_BUILD_ID";
   }
   window.RB_PACK = pack;
   const ver = RB_BUILD ? '?v=' + RB_BUILD : '';
-  const variant = (key) => (BR && GZ[key].br) ? { parts: GZ[key].br.parts, z: GZ[key].br.gz, fmt: 'brotli' }
-                                             : { parts: GZ[key].parts, z: GZ[key].gz, fmt: 'gzip' };
+  const variant = (key) => GZ[key].plain ? { parts: GZ[key].parts, z: GZ[key].size, fmt: '' }
+    : (BR && GZ[key].br) ? { parts: GZ[key].br.parts, z: GZ[key].br.gz, fmt: 'brotli' }
+                         : { parts: GZ[key].parts, z: GZ[key].gz, fmt: 'gzip' };
+  const handled = (key) => GZ[key] && (GZ[key].plain || 'DecompressionStream' in window);
   const origFetch = window.fetch.bind(window);
   // start the engine and core-pack downloads now, before the engine script has even loaded
   const early = {};
   for (const key of ['index.wasm', pack + '.pck']) {
-    if (GZ[key] && 'DecompressionStream' in window)
+    if (handled(key))
       for (const p of variant(key).parts) early[p] = origFetch(p + ver, { cache: 'force-cache' });
   }
   const prog = {};  // file -> download progress 0..1
@@ -104,7 +108,7 @@ const RB_BUILD = "$RB_BUILD_ID";
     const url = (typeof input === 'string') ? input : input.url;
     const name = url.split('?')[0];
     const key = Object.keys(GZ).find((k) => name === k || name.endsWith('/' + k));
-    if (!key || !('DecompressionStream' in window)) return origFetch(input, init);
+    if (!key || !handled(key)) return origFetch(input, init);
     const v = variant(key);
     const base = url.substring(0, url.lastIndexOf('/') + 1);
     const stream = new ReadableStream({
@@ -134,12 +138,13 @@ const RB_BUILD = "$RB_BUILD_ID";
           for (;;) { const { done, value } = await reader.read(); if (done) break; tick(value.length); controller.enqueue(value); }
         }
         prog[key] = 1;
-        console.log('[RB] fetched ' + key + ' (' + v.fmt + ') at ' + Math.round(performance.now()) + 'ms');
+        console.log('[RB] fetched ' + key + ' (' + (v.fmt || 'plain') + ') at ' + Math.round(performance.now()) + 'ms');
         controller.close();
         fetched(key);
       }
     });
-    return new Response(stream.pipeThrough(new DecompressionStream(v.fmt)), { status: 200, headers: { 'Content-Type': GZ[key].mime } });
+    const body = v.fmt ? stream.pipeThrough(new DecompressionStream(v.fmt)) : stream;
+    return new Response(body, { status: 200, headers: { 'Content-Type': GZ[key].mime } });
   };
   // --- download chunks (scripts/autoload/content.gd): fetched one after another once the engine
   // and the core pack are in, while the title screen already runs; handed to the engine's file
@@ -199,7 +204,10 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); wind
 window.rbCanInstall = () => !!window.__rbInstall;
 window.rbInstall = () => { const e = window.__rbInstall; if (!e) return false; window.__rbInstall = null; e.prompt(); return true; };
 window.rbStandalone = () => window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
+// no service worker inside someone else's page (itch.io and other portals embed the game in an
+// iframe on a domain shared by many games): their HTTP cache does the job there
+const RB_FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+if (!RB_FRAMED && 'serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 }
 const engine = new Engine(GODOT_CONFIG);

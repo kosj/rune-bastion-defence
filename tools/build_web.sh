@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build pipeline: import -> role-aware texture settings -> Web export (desktop pack) ->
 # mobile pack (ETC2 textures, built in a throw-away copy of the project) -> download chunks of each
-# pack (tools/split_pck.py, scripts/data/pack_chunks.gd) -> gzip/Brotli parts for hosting.
+# pack (tools/split_pck.py, scripts/data/pack_chunks.gd) -> gzip/Brotli parts for hosting ->
+# itch.io ZIP (build/rune-bastion-itch.zip, tools/itch_package.py).
 #   GODOT=<binary>   Godot 4.7 editor binary (default: godot)
 #   MOBILE_PACK=0    skip the mobile pack
 #   BUILD_ID=<id>    cache-busting id for the part URLs (default: timestamp + git hash)
@@ -87,3 +88,6 @@ rm -rf build/web_hosted build/web_artifact
 python3 tools/package_web.py build/web build/web_hosted --build-id "$BUILD_ID"
 python3 tools/package_web.py build/web build/web_artifact --b64 --no-mobile
 ls -la build/web_hosted
+
+echo "== itch.io upload (one ZIP of plain files, see tools/itch_package.py)"
+python3 tools/itch_package.py build/web_hosted build/rune-bastion-itch.zip --dir build/web_itch

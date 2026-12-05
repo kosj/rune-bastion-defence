@@ -5,6 +5,7 @@ Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스�
 ## 자주 쓰는 명령
 - 임포트(새 파일·새 `class_name` 뒤 필수): `godot --headless --path . --import`
 - 웹 빌드 전체: `./tools/build_web.sh`. 빠른 확인은 `godot --headless --path . --export-release "Web" build/web/index.html` → `python3 tools/split_pck.py build/web/index.pck` → `python3 tools/package_web.py build/web build/web_hosted --build-id t1`
+- itch.io ZIP: `python3 tools/itch_package.py build/web_hosted build/rune-bastion-itch.zip --dir build/web_itch` → `python3 tools/itch_frame_test.py build/web_itch /tmp/itch`(다른 출처 iframe + CDN gzip으로 시험). 설명은 README "itch.io 배포"
 - 브라우저 타임라인: `python3 tools/browser_test.py build/web_hosted /tmp/x 1280 720 --play --throttle=20 --nosw` (`--early`, `--revisit`)
 - 검사(모두 CI에서도 돎):
   - `python3 tools/i18n_build.py --check`: 모든 한국어 문자열에 영어가 있는지

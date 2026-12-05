@@ -7,7 +7,7 @@ Kingdom Rush · Bloons TD 6 계열(경로형 타워 디펜스 + 영웅 + 스킬 
 ## 실행 방법
 - **Godot 에디터**: Godot **4.7.2** 이상에서 `project.godot`을 엽니다. 처음 열면 에셋 임포트가 끝난 뒤 F5로 실행합니다.
   - 모델 텍스처(`*_albedo/normal/orm.png`)는 첫 임포트 때 GLB에서 자동으로 추출되므로 저장소에는 넣지 않았습니다. 역할별 압축 설정은 `python3 tools/patch_imports.py`로 적용합니다(`tools/build_web.sh`가 자동으로 실행합니다).
-- **웹 빌드**: `gh-pages` 브랜치에 배포된 정적 파일을 그대로 다른 정적 웹서버에 올려도 됩니다(itch.io, Netlify 등). 단일 스레드 빌드라서 COOP/COEP 헤더가 필요 없습니다. 로컬에서는 `python3 -m http.server`로 열 수 있고, `file://`로 직접 열면 동작하지 않습니다.
+- **웹 빌드**: `gh-pages` 브랜치에 배포된 정적 파일을 그대로 다른 정적 웹서버에 올려도 됩니다(Netlify 등). itch.io에는 전용 ZIP을 올립니다(아래 "itch.io 배포"). 단일 스레드 빌드라서 COOP/COEP 헤더가 필요 없습니다. 로컬에서는 `python3 -m http.server`로 열 수 있고, `file://`로 직접 열면 동작하지 않습니다.
 - **Android / iOS**: `export_presets.cfg`에 프리셋이 들어 있습니다. Godot에서 Android SDK/JDK(iOS는 Xcode)와 Export Templates를 설치한 뒤 내보내면 됩니다.
 
 ## 게임 구성
@@ -54,6 +54,15 @@ Kingdom Rush · Bloons TD 6 계열(경로형 타워 디펜스 + 영웅 + 스킬 
 - **측정**: `browser_test.py <폴더> <출력> --play --throttle=20 --nosw`가 회선 속도를 제한한 브라우저에서 엔진 시작·타이틀·콘텐츠 도착·전투 시작 시각을 찍습니다(`--early`: 콘텐츠가 오기 전에 출전). 네이티브에서는 `test_runner.tscn -- chunks=menu:1,stage1:4`로 일부 청크만 도착한 상태를 흉내 냅니다. `tools/check_chunks.sh`가 그 상태로 타이틀·메뉴·3D 타이틀·첫 전투를 돌려 청크 누락을 잡습니다. `test_runner.tscn -- perf=시작,초`가 프레임 시간·스크립트 시간·드로우 콜·삼각형 수를, `lodprobe=초 groups=1`이 메시별 삼각형·드로우 콜을 출력합니다. `tools/perf/shader_compiles.sh`가 전투 중에 컴파일되는 GL 셰이더 프로그램을 셉니다.
 - **PWA**: `manifest.webmanifest`와 서비스 워커(`web/sw.js`)로 홈 화면에 설치하고 오프라인으로 실행할 수 있습니다. 데이터 파일은 빌드 ID(`?v=`)로 버전을 매겨 캐시에서 바로 읽고, 새 버전을 배포하면 자동으로 교체됩니다.
 - **자동 배포**: `.github/workflows/deploy-web.yml`이 `main`에 푸시될 때마다 Godot으로 빌드해 `gh-pages`에 올립니다.
+
+## itch.io 배포
+- **올릴 파일**: `build/rune-bastion-itch.zip`(`tools/build_web.sh`가 만듦). CI도 실행마다 같은 파일을 `rune-bastion-itch` 산출물로 남깁니다(Actions 실행 페이지 아래쪽, 30일 보관). 배포된 빌드에서 직접 만들려면 `gh-pages`를 받아 `python3 tools/itch_package.py <gh-pages 폴더> rune-bastion-itch.zip`.
+- **왜 따로 만드나**: itch.io CDN은 내용이 gzip인 파일에 `Content-Encoding: gzip`을 붙여 브라우저가 먼저 풀어 버립니다. 그러면 셸이 다시 풀려던 `*.gz*.bin` 파트가 깨집니다. 그래서 itch용 ZIP에는 엔진과 팩을 압축하지 않은 원래 파일로 넣고(CDN이 .wasm·.pck를 알아서 gzip으로 보냄), 셸의 파일 목록에서 `plain`으로 표시해 그대로 받게 합니다. 청크 순서와 진행 막대는 같습니다.
+- **서비스 워커**: 게임이 다른 페이지의 iframe 안에 있으면(itch.io 등) 셸이 서비스 워커를 등록하지 않습니다. itch.io의 게임 주소는 여러 게임이 함께 쓰는 도메인이라서입니다. 캐시는 브라우저의 HTTP 캐시가 맡고, 파일 주소의 빌드 ID(`?v=`)가 새 버전과 옛 버전이 섞이는 것을 막습니다.
+- **제한**: itch.io는 파일 1000개, 풀었을 때 500MB, 파일 하나 200MB까지 받습니다. `itch_package.py`가 넘으면 멈춥니다(지금 약 20개, 데스크톱·모바일 팩을 합쳐 200MB 안쪽).
+- **확인**: `python3 tools/itch_frame_test.py build/web_itch /tmp/itch`가 다른 출처의 iframe 안에서, CDN처럼 gzip으로 보내는 서버로 게임을 열어 엔진 시작, 청크 4개 도착, 서비스 워커 없음, 오류 없음을 확인합니다(CI에서도 돎).
+- **페이지 설정**: 프로젝트 종류 HTML, 업로드한 ZIP에 "This file will be played in the browser", Embed in page 1280×720, Mobile friendly(방향 Default), Fullscreen button 켬, SharedArrayBuffer 끔(단일 스레드 빌드).
+- **자동 올리기(선택)**: 저장소 설정에 `BUTLER_API_KEY` 비밀 값(itch.io 계정 설정의 API keys)과 `ITCH_TARGET` 변수(예: `이름/rune-bastion:html5`)를 넣으면, CI가 `gh-pages` 배포 뒤 butler로 같은 빌드를 그 채널에 올립니다. 첫 업로드는 페이지를 먼저 만들어야 하고, butler로 처음 올린 채널 파일에도 "played in the browser"를 한 번 표시합니다.
 
 ## 에셋 파이프라인
 - **원본 생성 (NCSOFT VARCO 3D)**: 컨셉 이미지 → 3D 메시 → (캐릭터는) 자동 리깅·애니메이션. 타워 12종·성·포털·건설 부지는 **고폴리(6만~8만 삼각형) + 2048 텍스처**로, 배경 소품 11종은 같은 컨셉 이미지에서 **3만~6만 삼각형 + 2048 텍스처**로 다시 생성했습니다(처음 것은 3천~8천 삼각형이라 잎이 구겨져 보였습니다). 다시 만든 소품의 색은 `ALBEDO_REF`로 처음 소품의 팔레트에 맞춥니다(새 소나무가 훨씬 밝게 나왔습니다).
@@ -102,6 +111,7 @@ Kingdom Rush · Bloons TD 6 계열(경로형 타워 디펜스 + 영웅 + 스킬 
 ```
 - `build/web`: 일반 Godot 웹 빌드와 `index_mobile.pck`, 그리고 각각의 청크(`index[_mobile]_<청크>.pck`)입니다.
 - `build/web_hosted`: wasm과 pck를 gzip으로 압축해 15MB 단위로 나눈 버전입니다. Brotli로 5% 넘게 줄어드는 파일(엔진)에는 Brotli 파트도 넣습니다. 브라우저가 DecompressionStream으로 압축을 풉니다.
+- `build/web_itch`, `build/rune-bastion-itch.zip`: itch.io에 올리는 버전입니다(위 "itch.io 배포").
 - 밸런스 곡선: 웨이브의 세기는 Kingdom Rush 계열의 지수 추세 x 톱니 곡선을 따르고, 현상금은 체력의 0.75제곱에 비례합니다. 곡선 맞추기(`tools/balance/shape_waves.py`), AI 플레이 시뮬레이션(`tools/balance/sim.py`, 한 판에 몇 초), 보정(`tools/balance/calibrate.py`)의 순서와 결과는 `docs/BALANCE.md`에 있습니다. CI는 `tools/check_balance.sh`로 웨이브가 곡선을 따르는지 봅니다.
 - 밸런스 테스트: `tools/balance.sh smart 0`(AI가 각 지역을 플레이). `skill=casual`을 붙이면 처음 하는 사람처럼 플레이합니다(느린 판단, 절반은 무작위 타워, 무작위 부지와 전문화, 특수 능력 안 삼, 주문 드물게, 영웅 조작 안 함). 난이도 인자는 0 일반, 1 영웅, 2 쉬움입니다. 화면 테스트: `tools/browser_test.py`.
 - 플레이 기록 분석: 테스터 모드(주소 끝에 `?dev`)의 설정 → ‘플레이 기록 보내기’에서 받은 코드를 `python3 tools/playlog_decode.py <코드>`로 풀면 판마다 도달 웨이브, 웨이브별로 잃은 생명, 새어 나간 적, 지은 타워가 나옵니다.
