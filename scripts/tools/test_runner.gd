@@ -153,9 +153,10 @@ func _ready() -> void:
 	Game.daily_mods = Array((args.get("mods", "swift,no_hero") as String).split(",")) if Game.daily else []
 	if args.get("alt_mastery", "0") == "1":
 		BEST_MASTERY = {"archer": "ranger", "barracks": "lancer", "mage": "frost", "artillery": "cluster"}
-	# star upgrades a player would plausibly own by this level (default: 3 stars per earlier level)
+	# star upgrades a player would plausibly own by this level (default: 3 stars per earlier level;
+	# spl=2: two per level, a player who did not perfect the earlier levels)
 	Game.upgrades = {}
-	var budget := int(args.get("stars", str(Game.current_level * 3)))
+	var budget := int(args.get("stars", str(Game.current_level * int(args.get("spl", "3")))))
 	for id in ["gold", "archer_dmg", "mage_dmg", "bar_hp", "meteor", "reinforce", "art_splash", "hero", "archer_range", "mage_speed", "art_dmg", "bar_dmg"]:
 		for u in DB.UPGRADES:
 			if u["id"] == id and budget >= int(u["cost"]):
@@ -808,6 +809,7 @@ func _ai_tick(delta: float) -> void:
 		print("[t=%.0f] wave %d/%d enemies=%d towers=%d lives=%d gold=%d" % [t, L.wave_idx + 1, L.waves.size(), L.enemies.size(), L.towers.size(), L.lives, L.gold])
 	# per-wave telemetry for tools/balance/sim.py: lives and gold when each wave is called, and
 	# how much is invested in towers (the defence the economy has paid for so far)
+	_tele_pressure(L, delta)
 	if L.wave_idx != _tele_wave or L.state == "won" or L.state == "lost":
 		var inv := 0
 		for k in L.towers:
@@ -876,6 +878,31 @@ func _desired_type(L: LevelMain) -> String:
 	return best
 
 var _last_lives := 999
+var _tele_peak := 0.0
+var _tele_crowd := 0
+var _tele_dt := 0.0
+var _tele_pwave := -1
+
+## Pressure telemetry for tools/balance (the fun curve): for each stretch from one wave call to the
+## next (or to the end), how far along its path the front-most enemy got (1.0 = the gate), the most
+## enemies on the field at once, and the game seconds it took. Printed when the stretch ends:
+##   PRESSURE <wave> peak=<0..1> crowd=<n> dt=<s> lives=<lives at the end of the stretch>
+func _tele_pressure(L: LevelMain, delta: float) -> void:
+	for e: Enemy in L.enemies:
+		if e.alive and e.path and e.path.length > 0.0:
+			_tele_peak = maxf(_tele_peak, e.dist / e.path.length)
+	_tele_crowd = maxi(_tele_crowd, L.enemies.size())
+	_tele_dt += delta
+	var ended := L.state == "won" or L.state == "lost"
+	if (L.wave_idx != _tele_pwave or ended) and not has_meta("tele_end"):
+		if _tele_pwave >= 0:
+			print("PRESSURE %d peak=%.2f crowd=%d dt=%.1f lives=%d" % [_tele_pwave + 1, _tele_peak, _tele_crowd, _tele_dt, L.lives])
+		if ended:
+			set_meta("tele_end", true)
+		_tele_peak = 0.0
+		_tele_crowd = 0
+		_tele_dt = 0.0
+		_tele_pwave = L.wave_idx
 var _tele_wave := -1
 var _next_boss_log := 0.0
 
@@ -1033,6 +1060,7 @@ func _smart_tick(delta: float) -> void:
 		print("[t=%.0f] wave %d/%d enemies=%d towers=%d lives=%d gold=%d" % [t, L.wave_idx + 1, L.waves.size(), L.enemies.size(), L.towers.size(), L.lives, L.gold])
 	# per-wave telemetry for tools/balance/sim.py: lives and gold when each wave is called, and
 	# how much is invested in towers (the defence the economy has paid for so far)
+	_tele_pressure(L, delta)
 	if L.wave_idx != _tele_wave or L.state == "won" or L.state == "lost":
 		var inv := 0
 		for k in L.towers:
@@ -1049,6 +1077,8 @@ func _smart_tick(delta: float) -> void:
 			for e: Enemy in L.enemies:
 				if e.alive:
 					print("LEFT %s hp=%d/%d at=%.0f%%" % [e.type, e.hp, e.max_hp, 100.0 * e.dist / e.path.length])
+		# lives lost by enemy type (what got through)
+		print("LEAKS ", JSON.stringify(L._leaks))
 		print("RESULT ", L.state, " wave=", L.wave_idx + 1, "/", L.waves.size(), " lives=", L.lives, "/", L.max_lives, " towers=", lv)
 		get_tree().quit()
 

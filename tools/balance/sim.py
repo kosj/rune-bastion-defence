@@ -41,6 +41,14 @@ def run_one(level, skill, diff, seed, extra):
     for m in re.finditer(r"^WAVE (\d+) lives=(-?\d+) gold=(\d+) invested=(\d+) towers=(\d+)", txt, re.M):
         waves.append({"w": int(m.group(1)), "lives": int(m.group(2)), "gold": int(m.group(3)),
                       "invested": int(m.group(4)), "towers": int(m.group(5))})
+    # pressure per wave (test_runner _tele_pressure): front-most enemy's progress (1.0 = gate),
+    # most enemies on the field, seconds, lives at the end of the stretch
+    pressure = []
+    for m in re.finditer(r"^PRESSURE (\d+) peak=([\d.]+) crowd=(\d+) dt=([\d.]+) lives=(-?\d+)", txt, re.M):
+        pressure.append({"w": int(m.group(1)), "peak": float(m.group(2)), "crowd": int(m.group(3)),
+                         "dt": float(m.group(4)), "lives": int(m.group(5))})
+    lk = re.search(r"^LEAKS (\{.*\})", txt, re.M)
+    leaks = json.loads(lk.group(1)) if lk else {}
     m = re.search(r"^RESULT (\w+) wave=(\d+)/(\d+) lives=(-?\d+)/(\d+)", txt, re.M)
     errors = len(re.findall(r"SCRIPT ERROR", txt))
     err_txt = ""
@@ -48,10 +56,10 @@ def run_one(level, skill, diff, seed, extra):
         i = txt.find("SCRIPT ERROR")
         err_txt = txt[max(0, i - 200): i + 600]
     if not m:
-        return {"level": level, "skill": skill, "diff": diff, "seed": seed, "result": "none", "errors": errors, "err": err_txt, "waves": waves}
+        return {"level": level, "skill": skill, "diff": diff, "seed": seed, "result": "none", "errors": errors, "err": err_txt, "waves": waves, "pressure": pressure, "leaks": leaks}
     return {"level": level, "skill": skill, "diff": diff, "seed": seed, "result": m.group(1), "wave": int(m.group(2)),
             "nwaves": int(m.group(3)), "lives": max(int(m.group(4)), 0), "max_lives": int(m.group(5)),
-            "errors": errors, "err": err_txt, "waves": waves}
+            "errors": errors, "err": err_txt, "waves": waves, "pressure": pressure, "leaks": leaks}
 
 
 def stars(r):
