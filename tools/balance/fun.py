@@ -3,6 +3,7 @@
 
 사용:
   python3 tools/balance/fun.py <sim.json>[,<sim2.json>...] [--png 그림.png] [--waves 웨이브그림.png] [--md]
+      [--before 전.json[,...]]   # --png에 조정 전을 점선으로 겹침
 
 sim.json은 sim.py --out 결과입니다. test_runner가 웨이브마다 찍는 PRESSURE 줄(sim.py가 "pressure"로
 모음)을 씁니다: 그 웨이브 동안 가장 앞선 적이 길의 어디까지 왔는지(1.0 = 성문), 동시에 있던 적 수, 걸린
@@ -124,7 +125,8 @@ def _font():
 COLORS = {("expert", 0): "#2f6fd0", ("casual", 0): "#e07b39", ("casual", 2): "#3a9d5d", ("expert", 1): "#8a4fc8"}
 
 
-def plot_campaign(t, nlev, path, names=None, bosses=()):
+def plot_campaign(t, nlev, path, names=None, bosses=(), before=None):
+    """레벨별 세 패널. before(조정 전 표)가 있으면 같은 색 점선으로 겹쳐 그립니다."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -138,6 +140,9 @@ def plot_campaign(t, nlev, path, names=None, bosses=()):
         for sk, df, name in PERSONAS:
             ys = [f(t[(sk, df, lv)]) if (sk, df, lv) in t else float("nan") for lv in range(nlev)]
             ax.plot(xs, ys, marker="o", ms=4.5, lw=2.0, color=COLORS[(sk, df)], label=name)
+            if before:
+                yb = [f(before[(sk, df, lv)]) if (sk, df, lv) in before else float("nan") for lv in range(nlev)]
+                ax.plot(xs, yb, lw=1.2, ls="--", color=COLORS[(sk, df)], alpha=0.55)
         for b in bosses:
             ax.axvspan(b + 0.6, b + 1.4, color="#f2c84b", alpha=0.18, lw=0)
         ax.set_ylim(*yl)
@@ -148,7 +153,7 @@ def plot_campaign(t, nlev, path, names=None, bosses=()):
     axs[-1].set_xticks(xs)
     if names:
         axs[-1].set_xticklabels(["%d\n%s" % (i + 1, n) for i, n in enumerate(names[:nlev])], fontsize=8)
-    fig.text(0.99, 0.005, "노란 띠: 보스 레벨", ha="right", fontsize=8, color="#806010")
+    fig.text(0.99, 0.005, "노란 띠: 보스 레벨" + ("  ·  점선: 조정 전" if before else ""), ha="right", fontsize=8, color="#806010")
     fig.tight_layout()
     fig.savefig(path, dpi=110)
 
@@ -207,8 +212,9 @@ if __name__ == "__main__":
     if "--names" in a:
         names = a[a.index("--names") + 1].split(",")
     bosses = [int(x) - 1 for x in a[a.index("--bosses") + 1].split(",")] if "--bosses" in a else []
+    before = table(load(a[a.index("--before") + 1])) if "--before" in a else None
     if "--png" in a:
-        plot_campaign(t, nlev, a[a.index("--png") + 1], names, bosses)
+        plot_campaign(t, nlev, a[a.index("--png") + 1], names, bosses, before)
     if "--waves" in a:
         plot_waves(t, nlev, a[a.index("--waves") + 1])
     if "--md" in a:

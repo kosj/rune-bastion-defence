@@ -95,7 +95,8 @@ func _ready() -> void:
 		if Game.daily_has("no_mage"):
 			banned_towers.append("mage")
 	elif Game.difficulty == 1:
-		hp_mult *= 1.15
+		# heroic (veteran): about Kingdom Rush veteran health, with half the lives
+		hp_mult *= 1.3
 		lives = 10
 		enemy_dmg_mult = 1.1
 	elif Game.difficulty == 2:

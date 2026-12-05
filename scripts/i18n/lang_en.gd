@@ -313,7 +313,7 @@ const T := {
 	"영웅": "Heroes",
 	"영웅 경험치 획득 +30%": "Hero experience +30%",
 	"영웅 난이도 클리어!": "Heroic cleared!",
-	"영웅 난이도: 적 체력 +15% · 공격력 +10% · 생명 10 — 클리어 시 보너스 ★": "Heroic: enemy health +15% · damage +10% · 10 lives — bonus ★ on clear",
+	"영웅 난이도: 적 체력 +30% · 공격력 +10% · 생명 10 — 클리어 시 보너스 ★": "Heroic: enemy health +30% · damage +10% · 10 lives — bonus ★ on clear",
 	"영웅 난이도로 지역 클리어": "Clear a region on Heroic",
 	"영웅 등급 상승! 등급 %d": "Hero rank up! Rank %d",
 	"영웅 목록": "Heroes",

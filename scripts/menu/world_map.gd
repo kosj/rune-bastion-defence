@@ -547,7 +547,7 @@ func _open_card(i: int) -> void:
 			_open_card(i))
 		dr.add_child(b)
 	vb.add_child(dr)
-	var notes := {1: "영웅 난이도: 적 체력 +15% · 공격력 +10% · 생명 10 — 클리어 시 보너스 ★", 2: "쉬움: 적 체력 -28% · 공격력 -15% · 시작 골드 +30% — 별은 그대로 얻습니다"}
+	var notes := {1: "영웅 난이도: 적 체력 +30% · 공격력 +10% · 생명 10 — 클리어 시 보너스 ★", 2: "쉬움: 적 체력 -28% · 공격력 -15% · 시작 골드 +30% — 별은 그대로 얻습니다"}
 	if notes.has(Game.difficulty):
 		var note := UI.ink(notes[Game.difficulty], 15, UI.MUTED)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

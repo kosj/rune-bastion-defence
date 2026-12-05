@@ -173,7 +173,7 @@ UI 크기	UI size
 생명 %d	Lives %d
 시작 골드 %d	Start gold %d
 출전	Battle!
-영웅 난이도: 적 체력 +15% · 공격력 +10% · 생명 10 — 클리어 시 보너스 ★	Heroic: enemy health +15% · damage +10% · 10 lives — bonus ★ on clear
+영웅 난이도: 적 체력 +30% · 공격력 +10% · 생명 10 — 클리어 시 보너스 ★	Heroic: enemy health +30% · damage +10% · 10 lives — bonus ★ on clear
 끝없이 강해지는 적을 상대로 몇 웨이브까지 버틸 수 있을까? 10웨이브마다 보스가 등장합니다.	How many waves can you survive against ever-stronger enemies? A boss appears every 10 waves.
 최고 기록: 웨이브 %d	Best: wave %d
 웨이브 %d/%d	Wave %d/%d
