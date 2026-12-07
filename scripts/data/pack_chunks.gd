@@ -22,6 +22,7 @@ class_name PackChunks
 ##   wins, anything unmatched stays in core.
 ## Keep core small: every byte in it delays the title screen on a first visit. budget_mb caps the
 ## desktop chunks (MB, uncompressed); split_pck.py fails the build when one grows past its cap.
+## stage1 went from 40 to 41 when Kael's model was regenerated at 40k triangles (12k before, +0.8 MB).
 
 const DATA := {
 	# CHUNKS-JSON-BEGIN
@@ -49,14 +50,14 @@ const DATA := {
 		"world": [
 			"assets/characters/lich*", "assets/characters/sera*", "assets/characters/ranger*",
 			"assets/characters/ogre*", "assets/characters/skeleton*", "assets/characters/gargoyle*",
-			"assets/characters/sapper*", "assets/characters/shade*", "assets/models/w_shield*",
+			"assets/characters/sapper*", "assets/characters/shade*", "assets/models/w_shield*", "assets/models/w_bow*",
 			"assets/audio/music/battle_dark.*", "assets/audio/music/battle_river.*",
 			"assets/audio/music/battle_night.*", "assets/audio/music/boss.*"
 		]
 	},
 	"first_battle": {"level": 0, "hero": "kael", "needs": ["menu", "stage1"]},
 	"title_3d_needs": ["stage1", "towers"],
-	"budget_mb": {"core": 3.5, "menu": 7.0, "stage1": 40.0}
+	"budget_mb": {"core": 3.5, "menu": 7.0, "stage1": 41.0}
 	# CHUNKS-JSON-END
 }
 

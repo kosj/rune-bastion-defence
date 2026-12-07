@@ -192,7 +192,7 @@ const HEROES := {
 			"radius": 3.0, "voice": "sera_select", "desc": "5초 동안 결계를 펼쳐 안에 든 적을 느리게 하고 계속 마법 피해를 줍니다."},
 	},
 	"ren": {
-		"name": "숲의 사수 렌", "title": "바람의 명궁", "model": "ranger", "scale": 1.85, "weapon": "",
+		"name": "숲의 사수 렌", "title": "바람의 명궁", "model": "ranger", "scale": 1.85, "weapon": "w_bow",
 		"portrait": "portrait_ranger", "skill_icon": "skill_arrows", "skill_name": "화살비",
 		"desc": "원거리 물리 딜러. 빠르게 쏘는 화살이 방어력을 30% 꿰뚫고 공중 적도 맞힙니다. 화살비는 적이 가장 많은 곳에 화살 16발을 쏟아부어 맞은 적을 둔화시킵니다.",
 		"hp": 230, "dmg": [10, 15], "armor": 0.15, "atk_rate": 0.72, "speed": 4.5, "ranged": true, "range": 6.8,

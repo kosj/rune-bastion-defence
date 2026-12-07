@@ -27,6 +27,8 @@ var wrist_twist := 0.0
 ## Turning the forearm alone leaves the blade hanging straight down onto the foot.
 var blade_rest := Vector3.ZERO
 var blade_in_hand := Vector3.ZERO
+## The hand that holds it (Ren's bow is in the left hand).
+var blade_bone := "RightHand"
 var _ww := -1.0
 
 var _w := 0.0
@@ -74,10 +76,10 @@ func _process_modification_with_delta(delta: float) -> void:
 		_ww = 1.0 if want else 0.0
 	_ww = move_toward(_ww, 1.0 if want else 0.0, delta * 7.0)
 	if wrist_twist != 0.0 and _ww > 0.0:
-		var hb := _bone("RightHand")
+		var hb := _bone(blade_bone)
 		if hb >= 0:
 			var hy := sk.get_bone_global_pose(hb).basis.y.normalized()  # along the forearm
-			_rot(sk, "RightHand", hy, deg_to_rad(wrist_twist) * _ww)
+			_rot(sk, blade_bone, hy, deg_to_rad(wrist_twist) * _ww)
 	if _w <= 0.0:
 		_aim_blade(sk)
 		if _ww <= 0.0:
@@ -142,7 +144,7 @@ func _process_modification_with_delta(delta: float) -> void:
 func _aim_blade(sk: Skeleton3D) -> void:
 	if blade_rest == Vector3.ZERO or blade_in_hand == Vector3.ZERO or _ww <= 0.0:
 		return
-	var hb := _bone("RightHand")
+	var hb := _bone(blade_bone)
 	if hb < 0:
 		return
 	var cur := (sk.get_bone_global_pose(hb).basis.get_rotation_quaternion() * blade_in_hand).normalized()
@@ -150,7 +152,7 @@ func _aim_blade(sk: Skeleton3D) -> void:
 	var axis := cur.cross(to)
 	if axis.length() < 0.0001:
 		return
-	_rot(sk, "RightHand", axis.normalized(), cur.angle_to(to) * _ww)
+	_rot(sk, blade_bone, axis.normalized(), cur.angle_to(to) * _ww)
 
 ## Now and then a new place to look at (often straight ahead again), reached with a damped spring:
 ## quick to start, soft to settle, like a real turn of the head.

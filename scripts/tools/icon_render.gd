@@ -84,7 +84,7 @@ func _run() -> void:
 			var c := aabb.get_center()
 			await _fit_portrait("tower_%s_%d" % [t, lv], c, maxf(h, aabb.size.x) * 2.15, true, Vector3(0.55, 0.6, 1.3))
 	# characters
-	var chars := {"footman": [1.7, "w_sword", "idle"], "ogre_king": [3.0, "", "roar"], "ranger": [1.85, "", "idle"], "sera": [1.8, "", "idle"], "sapper": [1.3, "", "run"], "ogre": [3.0, "", "roar"], "hero": [1.95, "w_sword", "idle"], "goblin": [1.25, "w_dagger", "run"], "shaman": [1.35, "", "run"],
+	var chars := {"footman": [1.7, "w_sword", "idle"], "ogre_king": [3.0, "", "roar"], "ranger": [1.85, "w_bow", "idle"], "sera": [1.8, "", "idle"], "sapper": [1.3, "", "run"], "ogre": [3.0, "", "roar"], "hero": [1.95, "w_sword", "idle"], "goblin": [1.25, "w_dagger", "run"], "shaman": [1.35, "", "run"],
 		"orc": [2.2, "w_axe", "run"], "warchief": [2.8, "w_axe", "run"], "troll": [4.2, "w_club", "idle", 25.0], "wolf": [1.5, "", ""], "gargoyle": [1.6, "", ""],
 		"skeleton": [1.45, "w_dagger", "attack", 0.0, 0.15], "skeleton_knight": [2.1, "", "attack", 0.0, 0.4], "lich": [3.7, "", "run", 0.0, 0.3],
 		"spear": [1.4, "", "run"], "rogue": [1.45, "w_dagger", "run"], "shield": [2.25, "w_axe+w_shield", "run"], "shade": [3.3, "w_dagger", "run"]}

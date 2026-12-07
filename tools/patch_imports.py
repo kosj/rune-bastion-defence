@@ -23,7 +23,7 @@ import sys
 
 MOBILE = "--mobile" in sys.argv
 # models that fill a lot of the screen keep more texels on phones
-BIG = re.compile(r"^(archer|barracks|mage|artillery)_\d|^(castle|portal|plot)_|^(hero|sera|troll|lich|ogre)_")
+BIG = re.compile(r"^(archer|barracks|mage|artillery)_\d|^(castle|portal|plot)_|^(hero|sera|ranger|troll|lich|ogre)_")
 
 
 def mobile_limit(base: str, role: str) -> int:

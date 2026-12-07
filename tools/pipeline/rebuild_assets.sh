@@ -36,7 +36,7 @@ ALBEDO_REF="$RAW/props_in" blender -b -P "$H/process_hq.py" -- "$RAW/dl_hq_props
 blender -b -P "$H/process_hq.py" -- "$RAW/weapons_in/raw" "$OUT/models" "$M" \
  w_sword:height:1.44:800:512:512:hard:256:0.15:0 w_axe:height:1.34:800:512:512:hard:256:0.2:90 \
  w_club:height:1.85:900:512:512:soft:256:0.13:0 w_dagger:height:0.58:600:512:256:hard:256:0.2:0 \
- w_shield:height:0.9:e1.0:512:256:hard:256:0.5:0 \
+ w_shield:height:0.9:e1.0:512:256:hard:256:0.5:0 w_bow:height:1.0:2500:512:512:hard:256:0.5:0 \
  mortar:foot:1.25:1800:1024:512:hard:256:0:180 meteor:foot:1.4:900:512:512:soft:256:0.5:0 \
  shaman_crystal:height:1.1:900:512:512:hard:256:0.12:0 mage_crystal:height:1.0:700:512:512:hard:256:0.5:0 \
  2>&1 | grep -E "^(DONE)|Traceback|Error"
@@ -61,10 +61,13 @@ ALBEDO_REF="$RAW/props_in" blender -b -P "$H/process_hq.py" -- "$RAW/dl_hq_props
 # a capped prop can come out the same for phones; keep only the copies that differ
 for g in "$MOB"/*.glb; do cmp -s "$g" "$OUT/models/$(basename "$g")" && rm "$g"; done
 A4=$RAW/varco/anim_v4; A=$RAW/varco/anim; A5=$RAW/varco/anim_v5; D2=$RAW/dl_v2; D3=$RAW/dl_v3; C="$OUT/characters"
+# heroes (v8): regenerated from the same concepts at 40k triangles, 2048 PBR textures, T-pose
+# (Ren: a new concept of his own; he used to share the tower archer's 7k mesh)
+V8=$RAW/heroes_v8
 mc() { local np=$1; shift; NORMAL_PX=$np blender -b -P "$H/merge_character.py" -- "$@" 2>&1 | grep -E "^(WROTE|AO|ORM)|Traceback|Error"; }
 mc 256 $C/footman.glb 1024 idle=$A/footman_idle.glb run=$A/footman_run.glb attack=$A/footman_attack.glb death=$A/footman_death.glb hit=$A5/footman_hit.glb cheer=$A5/footman_cheer.glb
 mc 256 $C/goblin.glb 1024 run=$A/goblin_run.glb attack=$A/goblin_attack.glb death=$A/goblin_death.glb hit=$A5/goblin_hit.glb death2=$A5/goblin_death2.glb
-mc 512 $C/hero.glb 1024 idle=$A/hero_idle.glb run=$A/hero_run.glb attack=$A/hero_attack.glb skill=$A/hero_skill.glb death=$A/hero_death.glb cheer=$A/hero_cheer.glb hit=$A5/hero_hit.glb
+mc 512 $C/hero.glb 1024 idle=$V8/kael_idle.glb run=$V8/kael_run.glb attack=$V8/kael_attack.glb skill=$V8/kael_skill.glb death=$V8/kael_death.glb cheer=$V8/kael_cheer.glb hit=$V8/kael_hit.glb
 mc 256 $C/orc.glb 1024 run=$A/orc_run.glb attack=$A/orc_attack.glb death=$A/orc_death.glb hit=$A5/orc_hit.glb
 mc 256 $C/troll.glb 1024 run=$A/troll_run.glb attack=$A/troll_attack.glb death=$A/troll_death.glb roar=$A/troll_roar.glb taunt=$A5/troll_taunt.glb
 mc 256 $C/gargoyle.glb 1024 idle=$RAW/varco/raw/gargoyle.glb
@@ -73,10 +76,10 @@ mc 256 $C/archer_unit.glb 1024 idle=$D2/archer_anim_a.glb attack=$D2/archer_anim
 mc 256 $C/mage_unit.glb 1024 idle=$D2/mage_idle.glb attack=$D2/mage_cast.glb
 mc 256 $C/sapper.glb 1024 run=$D3/sapper_run.glb attack=$D3/sapper_attack.glb death=$D3/sapper_death.glb hit=$A5/sapper_hit.glb
 mc 256 $C/ogre.glb 1024 run=$D3/ogre_run.glb attack=$D3/ogre_attack.glb death=$D3/ogre_death.glb roar=$D3/ogre_roar.glb taunt=$RAW/varco/anim_v6/ogre_taunt.glb
-mc 512 $C/sera.glb 1024 idle=$D3/sera_idle.glb run=$D3/sera_run.glb attack=$D3/sera_attack.glb skill=$D3/sera_skill.glb death=$D3/sera_death.glb cheer=$D3/sera_cheer.glb hit=$A5/sera_hit.glb
+mc 512 $C/sera.glb 1024 idle=$V8/sera_idle.glb run=$V8/sera_run.glb attack=$V8/sera_attack.glb skill=$V8/sera_skill.glb death=$V8/sera_death.glb cheer=$V8/sera_cheer.glb hit=$V8/sera_hit.glb
 mc 256 $C/skeleton_knight.glb 1024 run=$A4/skeleton_knight_run.glb attack=$A4/skeleton_knight_attack.glb death=$A4/skeleton_knight_death.glb hit=$A5/skeleton_knight_hit.glb rise=$A5/skeleton_knight_rise_supine.glb
 mc 512 $C/lich.glb 1024 run=$A4/lich_walk.glb attack=$A4/lich_attack.glb death=$A4/lich_death.glb roar=$A4/lich_summon.glb taunt=$A5/lich_taunt.glb cast=$A5/lich_cast.glb
-mc 512 $C/ranger.glb 1024 idle=$D2/archer_anim_a.glb run=$RAW/varco/anim_v6/ranger_run.glb attack=$D2/archer_anim_b.glb skill=$RAW/varco/anim_v6/ranger_skill.glb death=$RAW/varco/anim_v6/ranger_death.glb cheer=$RAW/varco/anim_v6/ranger_cheer.glb hit=$RAW/varco/anim_v6/ranger_hit.glb
+mc 512 $C/ranger.glb 1024 idle=$V8/ren_idle.glb run=$V8/ren_run.glb attack=$V8/ren_attack.glb skill=$V8/ren_skill.glb death=$V8/ren_death.glb cheer=$V8/ren_cheer.glb hit=$V8/ren_hit.glb
 # Nox the Shadow King (VARCO 3D, 2026-11): walk, twin slash, fall, summon (cast) and rally (roar)
 A7=$RAW/varco/anim_v7
 mc 512 $C/shade.glb 1024 run=$A7/shade_walk.glb attack=$A7/shade_attack.glb death=$A7/shade_death.glb cast=$A7/shade_cast.glb roar=$A7/shade_roar.glb
@@ -84,7 +87,7 @@ mc 512 $C/shade.glb 1024 run=$A7/shade_walk.glb attack=$A7/shade_attack.glb deat
 # (relaxed; Kael's sword hand a fist) - hand_pose.py
 python3 "$H/hand_pose.py" $C/hero.glb $C/hero.glb --left relaxed --right grip | grep WROTE
 python3 "$H/hand_pose.py" $C/sera.glb $C/sera.glb | grep WROTE
-python3 "$H/hand_pose.py" $C/ranger.glb $C/ranger.glb | grep WROTE
+python3 "$H/hand_pose.py" $C/ranger.glb $C/ranger.glb --left grip --right relaxed | grep WROTE
 python3 "$H/hand_pose.py" $C/shade.glb $C/shade.glb --left relaxed --right grip | grep WROTE
 # tower archers and mages too (the footman's hands already close on his sword and shield)
 python3 "$H/hand_pose.py" $C/archer_unit.glb $C/archer_unit.glb | grep WROTE

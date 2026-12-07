@@ -43,6 +43,7 @@ var _blob := false  # wants a contact shadow in the shared BlobLayer (one draw c
 var _blob_size := 1.0
 var _wrist := 0.0  # IdleLife's turn of a sword hand at rest (GRIPS)
 var _blade := []  # [blade axis in the hand bone's space, where it points at rest] (GRIPS)
+var _blade_bone := "RightHand"  # the hand that holds it (a bow: the left)
 ## Height of the contact shadow above this node's origin (models lifted off their root put it lower).
 var blob_y := 0.14
 ## Flying units (gargoyles) hover above the ground: no contact shadow under them.
@@ -56,6 +57,17 @@ func setup(p_model: String, p_scale: float, tint := Color.WHITE, weapon := "") -
 	life = null  # it belongs to the previous skeleton
 	_wrist = 0.0
 	_blade = []
+	_blade_bone = "RightHand"
+	# setting up again (the title hero after another hero is chosen) replaces the old model: it
+	# used to stay, so the old and the new hero stood in the same spot
+	for c in get_children():
+		if c == _inst or c is VisibleOnScreenEnabler3D:
+			remove_child(c)
+			c.queue_free()
+	_inst = null
+	anim = null
+	skel = null
+	body = null
 	var inst := Assets.instance(p_model)
 	_inst = inst
 	add_child(inst)
@@ -87,7 +99,7 @@ func setup(p_model: String, p_scale: float, tint := Color.WHITE, weapon := "") -
 	if weapon != "" and skel:
 		# "w_axe+w_shield": a weapon in the right hand and a shield on the left forearm
 		for w in weapon.split("+"):
-			attach_weapon(w, "LeftForeArm" if w == "w_shield" else "RightHand")
+			attach_weapon(w, "LeftForeArm" if w == "w_shield" else "LeftHand" if w == "w_bow" else "RightHand")
 	if MESH_BLADES.has(p_model) and skel and skel.find_bone("RightHand") >= 0:
 		var mb: Array = MESH_BLADES[p_model]
 		var rest := skel.get_bone_global_rest(skel.find_bone("RightHand")).basis.orthonormalized()
@@ -241,6 +253,7 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 		"w_club": s = 0.36
 		"w_dagger": s = 0.55
 		"p_arrow": s = 0.95  # the spear-thrower's javelin (the arrow model, stretched)
+		"w_bow": s = BOW_SCALE
 	w.scale = Vector3.ONE * s
 	if weapon == "p_arrow":
 		w.scale = Vector3(s, s * 1.3, s)
@@ -261,6 +274,22 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 		_blade = [up, g[3] if g.size() > 3 else Vector3.ZERO]
 		if life:
 			_arm_life()
+	if weapon == "w_bow" and BOW_GRIPS.has(model_name):
+		# the bow hand's fist (hand_pose.py --left grip): the handle through the fist on the same
+		# slant as a sword's, the upper limb out of the thumb side and the string toward the wrist
+		# (the archer), the belly on the fingers' side
+		var bg: Array = BOW_GRIPS[model_name]
+		var bthumb: Vector3 = bg[1]
+		var bup := (bthumb * cos(GRIP_SLANT) + Vector3.UP * sin(GRIP_SLANT)).normalized()
+		var to_string := (Vector3.DOWN - bup * bup.dot(Vector3.DOWN)).normalized()
+		w.basis = Basis(to_string, bup, to_string.cross(bup)).scaled(Vector3.ONE * s)
+		w.position = (bg[0] as Vector3) - w.basis * BOW_HANDLE
+		# at rest (idle) the bow hangs beside the leg, the upper limb forward and a little out, as
+		# an archer stands; the idle clip's open hand held it level across the thighs
+		_blade = [bup, BOW_REST]
+		_blade_bone = "LeftHand"
+		if life:
+			_arm_life()
 	if weapon == "w_shield":
 		w.scale = Vector3.ONE * 0.42
 		w.rotation_degrees = SHIELD_ROT
@@ -274,10 +303,18 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 ## thighs; turned over it hung straight down onto his foot. At rest it now points forward and a
 ## little out, the tip about a stride in front of the right foot.
 const GRIPS := {
-	"hero": [Vector3(0.0071, 0.0324, -0.0243), Vector3(-1, 0, 0), -75.0, Vector3(-0.3, -0.8, 0.52)],
+	"hero": [Vector3(0.0008, 0.0566, -0.0252), Vector3(-1, 0, 0), -75.0, Vector3(-0.3, -0.8, 0.52)],
 	"shade": [Vector3(0.0055, 0.0179, -0.0004), Vector3(1, 0, 0), 0.0],
 }
 const GRIP_SLANT := deg_to_rad(40.0)
+## Bow hands (hand_pose.py --left grip): the fist's centre and its thumb side in the LeftHand bone's
+## space, as for GRIPS. The bow model (tools/pipeline/rebuild_assets.sh, w_bow) stands along +Y with
+## the string on +X; its handle's middle is at BOW_HANDLE. BOW_SCALE makes it about 1.1 m next to a
+## 1.85 m archer.
+const BOW_GRIPS := {"ranger": [Vector3(-0.0034, 0.0602, -0.0344), Vector3(1, 0, 0)]}
+const BOW_HANDLE := Vector3(-0.078, 0.0, 0.002)
+const BOW_SCALE := 0.95
+const BOW_REST := Vector3(0.25, -0.55, 0.8)
 ## Swords modelled into the character's mesh (the barracks footman): the blade's direction in the
 ## rest pose (model space, from the hand to the tip, measured on the mesh) and where it points
 ## while the idle clip plays. The footman's idle clip held it straight out sideways at the hip.
@@ -292,13 +329,19 @@ const SHIELD_POS := Vector3(0.0, 0.12, 0.05)
 
 func _arm_life() -> void:
 	life.wrist_twist = _wrist
+	life.blade_bone = _blade_bone
 	if _blade.size() == 2:
 		life.blade_in_hand = _blade[0]
 		life.blade_rest = _blade[1]
 
 ## Adds IdleLife to the skeleton (after the AnimationPlayer's pose).
 func add_idle_life(amount := 1.0) -> void:
-	if skel == null or life != null or (not life_enabled and amount > 0.0):
+	if skel == null or (not life_enabled and amount > 0.0):
+		return
+	if life != null:
+		# a sword hand already has one at 0 (only the resting blade): asking for the full life
+		# raises it. It used to return here, so the heroes stood still again
+		life.amount = maxf(life.amount, amount)
 		return
 	life = IdleLife.new()
 	life.amount = amount

@@ -585,6 +585,8 @@ func _process(delta: float) -> void:
 		return
 	if mode == "smart":
 		_smart_tick(delta)
+		if args.get("track", "0") == "1":
+			_track_fight()
 		return
 	if not built and t > 1.5:
 		built = true
@@ -593,19 +595,8 @@ func _process(delta: float) -> void:
 		if args.has("warp") and LevelMain.I.state == "playing":
 			_gt += delta
 			Engine.time_scale = 6.0 if _gt < float(args["warp"]) else float(args.get("speed", "1"))
-		if args.get("track", "0") == "1" and not LevelMain.I.enemies.is_empty():
-			# continuously frame the busiest fight (for movie capture)
-			var L3 := LevelMain.I
-			var c := Vector3.ZERO
-			var n := 0
-			for e: Enemy in L3.enemies:
-				if e.alive and n < 6:
-					c += e.global_position
-					n += 1
-			if n > 0:
-				c /= n
-				L3.cam_rig.zoom = float(args.get("zoom", "16"))
-				L3.cam_rig.target = L3.cam_rig.target.lerp(c, 0.04)
+		if args.get("track", "0") == "1":
+			_track_fight()
 		if args.get("god", "0") == "1":
 			LevelMain.I.lives = maxi(LevelMain.I.lives, 15)
 		if args.has("abreport") and t > _next_ab:
@@ -957,6 +948,22 @@ var _gt := 0.0
 ## random specialisations, no ability purchases, sparse spells, no hero micro, no early calls.
 func _casual() -> bool:
 	return args.get("skill", "expert") == "casual"
+
+## Keeps the camera on the busiest fight (track=1 zoom=<z>): movie capture and store screenshots.
+func _track_fight() -> void:
+	var L3 := LevelMain.I
+	if L3 == null or L3.enemies.is_empty():
+		return
+	var c := Vector3.ZERO
+	var n := 0
+	for e: Enemy in L3.enemies:
+		if e.alive and n < 6:
+			c += e.global_position
+			n += 1
+	if n > 0:
+		c /= n
+		L3.cam_rig.zoom = float(args.get("zoom", "16"))
+		L3.cam_rig.target = L3.cam_rig.target.lerp(c, 0.04)
 
 func _smart_tick(delta: float) -> void:
 	var L := LevelMain.I
