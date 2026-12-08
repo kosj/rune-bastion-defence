@@ -906,7 +906,7 @@ func set_wave_buttons(points: Array) -> void:
 		markers.add_child(holder)
 		wave_btns.append({"node": holder, "pos": p, "ring": ring, "label": lab, "tag": tag, "button": b})
 
-const DOCK_CLEAR := 272.0
+const DOCK_CLEAR := 292.0
 
 func update_wave_buttons(cam: Camera3D, visible_flag: bool, progress: float, label: String, t: float) -> void:
 	var vs := root.get_viewport_rect().size
@@ -922,8 +922,11 @@ func update_wave_buttons(cam: Camera3D, visible_flag: bool, progress: float, lab
 	var spots: Array = []
 	for w in wave_btns:
 		var sp := cam.unproject_position(w["pos"])
-		var at_edge := sp.x < lo.x + 70.0 or sp.x > hi.x - 70.0
-		sp.x = clampf(sp.x, lo.x + 70, hi.x - 70)
+		# half the marker's width: its label plate is wider than the button in some languages
+		# ("Start battle!"), and at the screen edge it was cut off (the pulse adds 6%)
+		var hw := maxf(70.0, (w["tag"] as Control).size.x * 0.53 + 6.0)
+		var at_edge := sp.x < lo.x + hw or sp.x > hi.x - hw
+		sp.x = clampf(sp.x, lo.x + hw, hi.x - hw)
 		sp.y = clampf(sp.y, lo.y + 130, hi.y - 140)
 		# keep clear of the hero/spell dock in the bottom-left corner (the marker's enemy preview
 		# hangs 125 below its centre; the portrait and its level badge reach ~140 above the bottom)

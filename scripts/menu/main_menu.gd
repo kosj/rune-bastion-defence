@@ -800,7 +800,7 @@ func _open_talents(id: String) -> void:
 		var tv := VBoxContainer.new()
 		tv.add_theme_constant_override("separation", 0)
 		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tv.add_child(UI.ink(td["name"], 19, UI.INK, "ui_black"))
+		tv.add_child(UI.ink(DB.talent_name(td, id), 19, UI.INK, "ui_black"))
 		var dl := UI.ink(td["desc"], UI.T_SMALL, UI.MUTED)
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tv.add_child(dl)
@@ -1371,10 +1371,10 @@ func _open_settings() -> void:
 		Game.goto_scene("res://scenes/main_menu.tscn")))
 	right.add_child(_section("저장 데이터"))
 	var ex := UI.button("내보내기", 18, false, Vector2(0, 50), "secondary")
-	ex.icon = Assets.tex("ic_upgrade")
+	ex.icon = Assets.tex("ic_export")
 	ex.pressed.connect(func(): _swap(shade, func(): _open_save_code(true)))
 	var im := UI.button("가져오기", 18, false, Vector2(0, 50), "secondary")
-	im.icon = Assets.tex("ic_map")
+	im.icon = Assets.tex("ic_import")
 	im.pressed.connect(func(): _swap(shade, func(): _open_save_code(false)))
 	right.add_child(UI.action_row([ex, im]))
 	if Game.dev:

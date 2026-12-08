@@ -214,17 +214,28 @@ poly(d, [(38, 92), (90, 92), (94, 112), (34, 112)], (150, 92, 40, 255))
 line(d, [(44, 24), (46, 48)], GOLD_HI, 6)
 save(img, "ic_trophy")
 
-# helmet crest (heroes)
+# knight's helm with a plume (heroes). The earlier crested dome with a T-slit open to the bottom
+# read as a little house at button size
 img = canvas(); d = ImageDraw.Draw(img)
-crest = [(64, 10), (84, 24), (64, 34), (44, 24)]
-poly(d, crest, (220, 60, 50, 255))
-helm = [(26, 64)]
+RED, RED_HI = (214, 58, 48, 255), (250, 120, 96, 255)
+plume = [(54, 32), (52, 18), (60, 7), (76, 2), (96, 4), (114, 14), (120, 28), (108, 24), (96, 22), (86, 24), (78, 30), (74, 36)]
+poly(d, plume, RED)
+line(d, [(62, 16), (76, 9), (96, 10), (110, 18)], RED_HI, 4)
+helm = []
 for i in range(19):
     a = math.radians(180 + i * 10)
-    helm.append((64 + math.cos(a) * 38, 70 + math.sin(a) * 40))
-helm += [(102, 64), (102, 112), (76, 112), (76, 82), (52, 82), (52, 112), (26, 112)]
-poly(d, helm, GOLD)
-line(d, [(40, 64), (88, 64)], OUTL, 6)
+    helm.append((64 + math.cos(a) * 38, 62 + math.sin(a) * 36))
+helm += [(103, 92), (90, 110), (64, 116), (38, 110), (25, 92)]
+poly(d, helm, STEEL)
+# brow band and the ridge down the middle, gold
+poly(d, [(27, 58), (101, 58), (102, 68), (26, 68)], GOLD, OUTL, 4)
+poly(d, [(60, 27), (68, 27), (69, 115), (59, 115)], GOLD, OUTL, 4)
+# eye slits either side of the ridge, breathing holes below
+poly(d, [(33, 74), (55, 74), (55, 82), (35, 82)], OUTL, None)
+poly(d, [(73, 74), (95, 74), (93, 82), (73, 82)], OUTL, None)
+for (x, y) in ((80, 92), (88, 92), (80, 100), (88, 100)):
+    circle(d, x, y, 2.6, OUTL, None)
+line(d, [(38, 34), (34, 50)], STEEL_HI, 5)
 save(img, "ic_hero")
 
 # star upgrade (kingdom upgrades)
@@ -248,5 +259,29 @@ for i in range(121):
 line(d, pts, OUTL, 22)
 line(d, pts, (190, 140, 255, 255), 12)
 save(img, "ic_endless")
+
+# save code out / in (settings): a sealed scroll of the save code with an arrow leaving / entering
+PARCH, PARCH_LO = (246, 232, 196, 255), (214, 190, 140, 255)
+ARROW = (110, 200, 120, 255)
+
+
+def scroll(d):
+    poly(d, [(22, 30), (84, 30), (84, 104), (22, 104)], PARCH)
+    for y in (48, 62, 76):
+        line(d, [(34, y), (72, y)], PARCH_LO, 4)
+    circle(d, 66, 92, 8, (200, 60, 50, 255), OUTL, 3)
+
+
+for name, out in (("ic_export", True), ("ic_import", False)):
+    img = canvas(); d = ImageDraw.Draw(img)
+    scroll(d)
+    shaft = [(76, 62), (102, 62)]
+    head = [(98, 48), (118, 62), (98, 76)] if out else [(80, 48), (60, 62), (80, 76)]
+    if not out:
+        shaft = [(76, 62), (112, 62)]
+    line(d, shaft, OUTL, 16)
+    poly(d, head, ARROW, OUTL, 4)
+    line(d, shaft, ARROW, 8)
+    save(img, name)
 
 print("icons ->", OUT)

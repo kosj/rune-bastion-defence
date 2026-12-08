@@ -175,7 +175,7 @@ func _process(delta: float) -> void:
 		return
 	if delta <= 0.0:
 		return
-	_hit_t = maxf(_hit_t - delta, 0.0)
+	_hit_t = maxf(_hit_t - delta / maxf(Engine.time_scale, 0.05), 0.0)  # real time, as the flash
 	_react_cd -= delta
 	if _flinch > 0.0:
 		_flinch = maxf(_flinch - delta * 5.0, 0.0)
@@ -469,7 +469,9 @@ func damage(amount: float, dtype: String, flash := true, pierce := 0.0) -> void:
 	if a > 0.0 and d.get("stealth", false):
 		reveal_t = maxf(reveal_t, 2.5)
 	if flash and _hit_t <= 0.0:
-		_hit_t = 0.08
+		# at most one flash every 0.3 s (it lasts 0.12): under a mage tower and a few archers the
+		# hits came faster than the flash faded, and the monster stayed white and lost its colours
+		_hit_t = 0.3
 		model.hit_flash()
 	if hp <= 0.0:
 		_die()

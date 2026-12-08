@@ -81,6 +81,8 @@
 무기 숙련	Weapon Mastery
 공격력 +10% / 단계	Damage +10% per rank
 비전 집중	Arcane Focus
+불꽃 집중	Flame Focus
+바람 집중	Wind Focus
 스킬 피해 +15% · 범위 +5% / 단계	Skill damage +15% · area +5% per rank
 전투 감각	Battle Sense
 스킬 재사용 -10% · 부활 -1.5초 / 단계	Skill cooldown -10% · respawn -1.5 s per rank

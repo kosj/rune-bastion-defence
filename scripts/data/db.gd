@@ -213,7 +213,8 @@ const HERO_RANKS := [0, 250, 650, 1200, 1900, 2800, 3900, 5200, 6700, 8400, 1030
 const HERO_TALENTS := [
 	{"id": "hp", "name": "강인함", "icon": "ht_hp", "desc": "최대 체력 +12% / 단계", "per": 0.12},
 	{"id": "dmg", "name": "무기 숙련", "icon": "ht_dmg", "desc": "공격력 +10% / 단계", "per": 0.10},
-	{"id": "skill", "name": "비전 집중", "icon": "ht_skill", "desc": "스킬 피해 +15% · 범위 +5% / 단계", "per": 0.15},
+	{"id": "skill", "name": "비전 집중", "icon": "ht_skill", "desc": "스킬 피해 +15% · 범위 +5% / 단계", "per": 0.15,
+		"names": {"kael": "불꽃 집중", "ren": "바람 집중"}},
 	{"id": "cd", "name": "전투 감각", "icon": "ht_cd", "desc": "스킬 재사용 -10% · 부활 -1.5초 / 단계", "per": 0.10},
 ]
 const TALENT_MAX := 3
@@ -233,6 +234,11 @@ static func hero_rank_progress(id: String) -> Array:
 	if r >= HERO_RANKS.size():
 		return [0.0, 0.0]
 	return [xp - float(HERO_RANKS[r - 1]), float(HERO_RANKS[r] - HERO_RANKS[r - 1])]
+
+## A talent's name for one hero: the skill talent is named after the hero's own craft (an archer's
+## "Arcane Focus" read wrong).
+static func talent_name(td: Dictionary, hero: String) -> String:
+	return str((td.get("names", {}) as Dictionary).get(hero, td["name"]))
 
 static func talent(id: String, t: String) -> int:
 	return int((Game.hero_talents.get(id, {}) as Dictionary).get(t, 0))

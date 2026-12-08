@@ -285,6 +285,8 @@ const CUT := 0.14
 
 static func _btn_styles(b: Button, kind: String) -> void:
 	var role := role_of(kind)
+	if not b.has_meta("role"):
+		b.set_meta("role", role)  # the role it was made with (a row fits its labels by role)
 	var c: Array = BTN_ROLES[role]
 	var face: Color = c[0]
 	var lip: Color = c[1]
@@ -359,7 +361,9 @@ static func button(text: String, size := 24, primary := true, min_size := Vector
 	var ds := int(round(size * 1.15))
 	b.add_theme_font_override("font", Assets.font("title_kr_big" if ds >= 30 else "title_kr"))
 	b.add_theme_font_size_override("font_size", mini(ds, 29) if min_size.y < 80 else ds)
-	b.add_theme_constant_override("icon_max_width", int(size * 1.05))
+	# the glyphs carry their own outline and drop shadow inside the square: at the label's size the
+	# drawn shape came out smaller than the capitals next to it
+	b.add_theme_constant_override("icon_max_width", int(size * 1.4))
 	b.add_theme_constant_override("h_separation", 10)
 	_btn_styles(b, kind if kind != "" else ("primary" if primary else "secondary"))
 	b.pressed.connect(func(): Audio.play("click", -4.0, 0.05))
@@ -1040,14 +1044,81 @@ static func action_row(btns: Array, gap := 10.0) -> HBoxContainer:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", int(gap))
 	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row: Array[Button] = []
 	for b in btns:
 		var c := b as Control
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.custom_minimum_size.x = 0
 		if c is Button:
-			fit_label(c as Button)
+			(c as Button).clip_text = true
+			(c as Button).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			c.set_meta("fs0", (c as Button).get_theme_font_size("font_size"))
+			row.append(c as Button)
 		hb.add_child(c)
+	# the buttons of a row (of one role) step down together: one label size, icons on all or on none. Fitted
+	# one by one, "영웅 [icon]" kept its icon at a smaller size next to "업적" that dropped its icon
+	# at full size (the English title row: Heroes / Codex / Trophies)
+	# on each button's own resize: the row's size can settle before its buttons are laid out, and
+	# a fit made then (labels at 70%) was never redone
+	for b in row:
+		b.resized.connect(func(): _fit_row(row))
 	return hb
+
+## The largest label size (down to min_k of its own) at which `b`'s label fits its width, with or without its
+## icon; -1 when it does not fit even at the smallest.
+static func _fit_size(b: Button, with_icon: bool, min_k := 0.7) -> int:
+	var f := b.get_theme_font("font")
+	var st := b.get_theme_stylebox("normal")
+	var txt := b.tr(b.text) if b.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED else b.text
+	var ic: Texture2D = b.get_meta("icon0", b.icon)
+	var room := b.size.x - st.get_margin(SIDE_LEFT) - st.get_margin(SIDE_RIGHT)
+	if with_icon and ic:
+		room -= b.get_theme_constant("icon_max_width") + b.get_theme_constant("h_separation")
+	var fs: int = b.get_meta("fs0")
+	var fs_min := int(ceil(fs * min_k - 0.001))
+	while fs >= fs_min:
+		if f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room:
+			return fs
+		fs -= 1
+	return -1
+
+static func _fit_row(row: Array[Button]) -> void:
+	# buttons of the same role fit together; a primary keeps its own fit next to secondaries
+	var groups := {}
+	for b in row:
+		if is_instance_valid(b) and b.size.x > 0.0:
+			if not b.has_meta("icon0"):
+				b.set_meta("icon0", b.icon)
+			var r: String = b.get_meta("role", "")
+			if not groups.has(r):
+				groups[r] = [] as Array[Button]
+			(groups[r] as Array[Button]).append(b)
+	for r in groups:
+		_fit_group(groups[r])
+
+static func _fit_group(live: Array[Button]) -> void:
+	# the same share of each button's own size (a row can mix a big primary with smaller ones).
+	# The icon goes before the label shrinks past 85%: a "Next Region" at 70% beside its icon read
+	# smaller than the buttons next to it
+	for with_icon in [true, false]:
+		var k := 1.0
+		var ok := true
+		for b in live:
+			var f := _fit_size(b, with_icon, 0.85 if with_icon else 0.7)
+			if f < 0:
+				ok = false
+				break
+			k = minf(k, float(f) / float(b.get_meta("fs0")))
+		if ok or not with_icon:
+			if not ok:
+				k = 0.7  # the smallest size; past it the labels end in an ellipsis
+			for b in live:
+				var ic: Texture2D = b.get_meta("icon0")
+				b.icon = ic if with_icon else null
+				var fs := maxi(int(floor(float(b.get_meta("fs0")) * k + 0.001)), 1)
+				if fs != b.get_theme_font_size("font_size"):
+					b.add_theme_font_size_override("font_size", fs)
+			return
 
 ## A button whose label steps its size down (to 70%) when the width it is given is too narrow for
 ## it, instead of widening the button; past that it ends in an ellipsis.
