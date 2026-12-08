@@ -135,6 +135,47 @@ func _show_hero() -> void:
 func _need_menu() -> bool:
 	return await Content.ensure(["menu"])
 
+## Soft clouds far behind the castle (tools/make_cloud.py), drifting slowly to the right. Unshaded
+## and tinted by hand with the evening light; the fog fades the far ones.
+func _add_clouds() -> void:
+	var tex := Assets.tex_path("res://assets/textures/title_clouds.png")
+	if tex == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for i in 7:
+		var q := QuadMesh.new()
+		var w := rng.randf_range(22.0, 34.0)
+		q.size = Vector2(w, w * 0.5)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = tex
+		m.albedo_color = Color(1.0, 0.88, 0.8, rng.randf_range(0.65, 0.9))
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		m.uv1_scale = Vector3(0.25, 1, 1)
+		m.uv1_offset = Vector3(0.25 * (i % 4), 0, 0)
+		m.disable_receive_shadows = true
+		q.material = m
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(-60.0 + i * 20.0 + rng.randf_range(-6.0, 6.0), rng.randf_range(13.0, 22.0), rng.randf_range(-62.0, -46.0))
+		mi.set_meta("v", rng.randf_range(0.25, 0.5))
+		add_child(mi)
+		_clouds.append(mi)
+
+## Upright screens are not lens-shifted (see LENS_SHIFT), but the picture was rendered with the
+## wide shift: slide it back by as much.
+func _place_backdrop() -> void:
+	if not is_instance_valid(_backdrop):
+		return
+	# (widened to the left rather than moved: the picture covers its rect, so a moved rect would
+	# leave a bare strip on the right)
+	var dx := (LENS_SHIFT - lens_shift()) * ui.size.y
+	_backdrop.offset_left = -2.0 * dx
+	_backdrop.offset_right = 0.0
+
 func _show_backdrop() -> void:
 	var tex := _backdrop_tex()
 	if tex == null:
@@ -149,6 +190,8 @@ func _show_backdrop() -> void:
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(_backdrop)
 	ui.move_child(_backdrop, 0)
+	_place_backdrop()
+	ui.resized.connect(_place_backdrop)
 
 func _on_content_ready() -> void:
 	if Game._busy or not is_inside_tree():
@@ -195,6 +238,9 @@ func _build_world() -> void:
 	sm.sky_horizon_color = Color(1.0, 0.72, 0.5)
 	sm.ground_horizon_color = Color(0.6, 0.45, 0.4)
 	sm.ground_bottom_color = Color(0.15, 0.12, 0.14)
+	# (a lower curve brings the blue down toward the horizon: the camera looks almost level, and
+	# the sky behind the castle was one flat peach)
+	sm.sky_curve = 0.07
 	sky.sky_material = sm
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
@@ -204,8 +250,10 @@ func _build_world() -> void:
 	env.tonemap_white = 2.0
 	env.tonemap_exposure = 1.06
 	env.glow_enabled = true
-	env.glow_intensity = 0.8
-	env.glow_hdr_threshold = 1.0
+	# (softer than it was: with the camera this close, the mage's bolt and the lamps bloomed into
+	# wide pale halos)
+	env.glow_intensity = 0.65
+	env.glow_hdr_threshold = 1.3
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.95, 0.7, 0.55)
 	env.fog_density = 0.006
@@ -220,7 +268,11 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-32, 28, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 40
+	# (the trees behind the camera throw their shadows across the foreground: full black, they
+	# read as holes in the ground)
+	sun.shadow_opacity = 0.8
 	add_child(sun)
+	_add_clouds()
 	# ground island
 	var ground := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
@@ -309,12 +361,13 @@ func _build_world() -> void:
 		b2.rotation.y = rng.randf() * TAU
 		add_child(b2)
 	var amb := FX.new()
+	amb.keep_scale = true  # (sparks and leaves at their written size: see FX.keep_scale)
 	add_child(amb)
 	_life.fx = amb
 	var lv := amb.ambient("leaves")
 	lv.amount = 24
-	lv.scale_amount_min = 0.08
-	lv.scale_amount_max = 0.14
+	lv.scale_amount_min = 0.2
+	lv.scale_amount_max = 0.3
 	lv.emission_box_extents = Vector3(14, 1, 10)
 	lv.position = Vector3(0, 8, 0)
 	var hero_root := Node3D.new()
@@ -349,27 +402,75 @@ func _build_world() -> void:
 		g.play("run", 0.0001)
 		_life.pool.append(g)
 	cam = Camera3D.new()
-	cam.fov = 40
+	# (off-axis: the lens shift is set in _process, see LENS_SHIFT)
+	cam.projection = Camera3D.PROJECTION_FRUSTUM
+	cam.near = 0.05
+	cam.size = 2.0 * cam.near * tan(deg_to_rad(FOV * 0.5))
 	add_child(cam)
 	_life.armed = true
 
 const INTRO_SECS := 3.2
+var _focus := 0.0         # 0..1: the camera leaning in on a fight
+var _saluted := false
+var _hero_salute_t := -1.0
+var _clouds: Array[Node3D] = []
+const FOV := 40.0
+## Lens shift, in screen heights: on a wide screen the logo and the buttons fill the left half, so
+## the picture slides right (an off-axis lens, so the perspective does not change) and the hero
+## and the fights stand clear of them. Upright the logo is above and the buttons below: centred.
+## The backdrop pictures are rendered with the wide shift; upright they slide back by as much.
+const LENS_SHIFT := 0.3
+
+func lens_shift() -> float:
+	return 0.0 if Game.tall else LENS_SHIFT
 
 func _process(delta: float) -> void:
 	if _intro_hold:
 		delta = 0.0  # the orbit waits at its start too, under the picture
 	_t += delta
+	for c in _clouds:
+		c.position.x += delta * float(c.get_meta("v"))
+		if c.position.x > 70.0:
+			c.position.x -= 140.0
+	if _hero_salute_t >= 0.0:
+		_hero_salute_t -= delta
+		if _hero_salute_t < 0.0 and _hero and _hero.current == "cheer":
+			_hero.play("idle", 1.0, 0.4)
 	if cam == null:
 		return
+	# a slow swing round the hero, close and near his eye height, so he stands large in front of
+	# the castle (it was 9.5 m off and a little above: a small figure in a wide view)
+	# The whole rig turns about the hero's spot, so he holds his place on screen (clear of the
+	# buttons) while the castle and the towers slide behind him.
 	var a := sin(_t * 0.07) * 0.28
-	var r := 9.5
-	var pos := Vector3(1.5 + sin(a) * r, 2.3 + sin(_t * 0.15) * 0.2, 5.5 + cos(a) * r)
-	var look := Vector3(1.2, 2.7, -1.0)
+	var rig := Basis(Vector3.UP, a)
+	var centre := Vector3(1.5, 0, 5.5)
+	var pos := centre + rig * Vector3(0, 1.8 + sin(_t * 0.15) * 0.15, 6.8)
+	var look := centre + rig * Vector3(-0.3, 2.5, -6.5)
+	# Upright screens have no lens shift and the buttons across the bottom: a step further back
+	# and a little to the right, the hero in the middle. (Eased in with the entrance, so it starts
+	# from the same pose as the backdrop picture.)
+	if Game.tall:
+		var k := smoothstep(0.0, 1.0, _intro)
+		pos += rig * Vector3(0, 0.4, 2.2) * k
+		look += rig * Vector3(0.8, -0.9, 0) * k
+	# while a fight is on, the camera eases in a little, and back out after the cheer
+	if _life:
+		_focus = move_toward(_focus, 1.0 if _life.fighting() else 0.0, delta * 0.35)
+		var f := _focus * _focus * (3.0 - 2.0 * _focus)
+		pos += (look - pos).normalized() * 1.1 * f + Vector3(0, -0.25, 0) * f
+		look += Vector3(0, -0.35, 0) * f
 	# entrance: the camera glides down from a high, wide view onto its usual orbit, slow to start
 	# (it leaves the picture it cross-fades from) and slow to settle
 	if _intro < 1.0:
 		if not _intro_hold:
 			_intro = minf(_intro + minf(delta, 0.05) / INTRO_SECS, 1.0)
+			if _intro >= 0.78 and not _saluted:
+				# the hero raises his weapon as the camera comes down to him
+				_saluted = true
+				if _hero and _hero.has("cheer") and (_life == null or not _life.fighting()):
+					_hero.play("cheer", 0.95, 0.25, true)
+					_hero_salute_t = _hero.anim_length("cheer") / 0.95
 		var e := 1.0 - smoothstep(0.0, 1.0, _intro)
 		pos += Vector3(-2.2, 3.4, 5.5) * e
 		look += Vector3(0, -1.2, -2.0) * e
@@ -381,6 +482,7 @@ func _process(delta: float) -> void:
 		pos += Vector3(_par.x * 0.45, -_par.y * 0.25, 0)
 	cam.position = pos
 	cam.look_at(look, Vector3.UP)
+	cam.frustum_offset = Vector2(-lens_shift() * cam.size, 0.0)
 
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and not Game.is_mobile and not _mouse_seen:

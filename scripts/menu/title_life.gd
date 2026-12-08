@@ -24,9 +24,10 @@ const FIGHTS := {
 const RUN_SPEED := 2.6
 # (the blows land at CharacterModel.attack_impact(), as in battle)
 const BOLT_COL := Color(0.72, 0.45, 1.0)
-const BOLT_HEAD := Color(0.85, 0.7, 1.0, 0.75)
+const BOLT_HEAD := Color(0.8, 0.6, 1.0, 0.9)
 const STEEL := Color(0.85, 0.92, 1.0)    # a blow caught on a shield or a blade
 const EMBER := Color(1.0, 0.62, 0.25)    # the hero's cuts
+# (the title's FX keeps the particles' written size: FX.keep_scale)
 # under the ground island, on the camera's side of its far rim: drawn (so compiled) but hidden
 # behind the island's top, from every pose the title camera takes
 const HIDE_AT := Vector3(1.0, -3.2, -10.0)
@@ -40,7 +41,7 @@ var mage: CharacterModel
 var mage_from := Vector3.ZERO
 
 var armed := false        # set by the menu once the whole diorama is built
-var _next := 3.0
+var _next := 5.0      # (after the hero's salute at the end of the entrance)
 var _warmed := false
 var _cheered := false
 var _raid: Array = []     # one dictionary per goblin (see _start_raid)
@@ -68,7 +69,7 @@ func _warm() -> void:
 	a.position = HIDE_AT
 	add_child(a)
 	var b := _bolt_node(HIDE_AT)
-	var tr := fx.trail(b, BOLT_COL, 0.24, false, BOLT_HEAD)
+	var tr := _bolt_trail(b)
 	var bird := AmbientLife.probe("bird", HIDE_AT)
 	add_child(bird)
 	fx.magic_burst(HIDE_AT, BOLT_COL, 0.8)
@@ -149,6 +150,12 @@ func _start_raid() -> void:
 			"dead_t": -1.0, "home_t": -1.0,
 		}
 		_raid.append(r)
+
+func fighting() -> bool:
+	for r in _raid:
+		if r["state"] == "fight" or (r["state"] == "run" and float(r["d"]) > 4.0):
+			return true
+	return false
 
 func _path_len(path: Array) -> float:
 	var L := 0.0
@@ -269,7 +276,7 @@ func _fight(r: Dictionary, delta: float) -> void:
 			if bt >= hit_at and not r["struck"]:
 				r["struck"] = true
 				var to_m := (m.global_position - dm.global_position).normalized()
-				fx.hit_spark(dm.global_position + to_m * 0.5 + Vector3(0, 1.1, 0), STEEL, 0.45)
+				fx.hit_spark(dm.global_position + to_m * 0.5 + Vector3(0, 1.1, 0), STEEL, 1.0)
 			if bt >= hit_at + 0.12:
 				_beat(r, "cut")
 		"cut":
@@ -278,11 +285,10 @@ func _fight(r: Dictionary, delta: float) -> void:
 				r["struck"] = true
 				var chest := m.global_position + Vector3(0, 0.75, 0)
 				m.hit_flash()
-				# (small: the camera is close, and a big flare reads as a puff of smoke)
 				if r["hero"]:
-					fx.hit_spark(chest, EMBER, 0.75)
+					fx.hit_spark(chest, EMBER, 1.4)
 				else:
-					fx.hit_spark(chest, Color(1, 0.95, 0.8), 0.55)
+					fx.hit_spark(chest, Color(1, 0.95, 0.8), 1.0)
 				r["hp"] = int(r["hp"]) - (2 if r["hero"] else 1)
 				if int(r["hp"]) <= 0:
 					_die(r)
@@ -305,7 +311,7 @@ func _die(r: Dictionary) -> void:
 	r["dead_t"] = 0.0
 	r["home_t"] = 1.1
 	m.play("death2" if m.has("death2") and randf() < 0.5 else "death", 1.0, 0.05, true)
-	fx.dust(m.global_position, 0.32)
+	fx.dust(m.global_position, 0.6)
 
 func _do_cheer() -> void:
 	_cheer_t = 0.0
@@ -388,26 +394,34 @@ func _shoot(kind: String, from: Vector3, r: Dictionary) -> void:
 		s["node"] = b
 		s["dur"] = clampf(dist / 13.0, 0.4, 0.9)
 		s["arc"] = 1.2
-		s["trail"] = fx.trail(b, BOLT_COL, 0.24, false, BOLT_HEAD)
+		s["trail"] = _bolt_trail(b)
 	_shots.append(s)
+
+## The bolt's streak: thin and violet, held in place (the battle's trail drifts up).
+func _bolt_trail(b: Node3D) -> CPUParticles3D:
+	var tr := fx.trail(b, BOLT_COL, 0.16, false, BOLT_HEAD)
+	tr.gravity = Vector3.ZERO
+	tr.initial_velocity_max = 0.05
+	tr.lifetime = 0.28
+	return tr
 
 ## (placed before it enters the tree: a trail made on a node still at the origin leaves a puff
 ## of its first particles there)
 func _bolt_node(at: Vector3) -> Node3D:
 	if _bolt_mesh == null:
 		_bolt_mesh = SphereMesh.new()
-		_bolt_mesh.radius = 0.2
-		_bolt_mesh.height = 0.4
+		_bolt_mesh.radius = 0.13
+		_bolt_mesh.height = 0.26
 		_bolt_mesh.radial_segments = 10
 		_bolt_mesh.rings = 6
 		_bolt_mat = StandardMaterial3D.new()
 		_bolt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_bolt_mat.albedo_color = BOLT_COL.lightened(0.25)
+		_bolt_mat.albedo_color = BOLT_COL
 		_bolt_mat.emission_enabled = true
 		_bolt_mat.emission = BOLT_COL
-		# (dimmer than the battle's bolts: the title camera is close, a bright one blooms into a
-		# white ball)
-		_bolt_mat.emission_energy_multiplier = 2.2
+		# (much dimmer than the battle's bolts: the title camera is close, and a bright one bloomed
+		# into a pale ball a metre across, drifting over the hero)
+		_bolt_mat.emission_energy_multiplier = 0.6
 	var n := Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = _bolt_mesh
@@ -435,9 +449,9 @@ func _move_shots(delta: float) -> void:
 			_point(n, p - prev)
 		if k >= 1.0:
 			if s["kind"] == "arrow":
-				fx.hit_spark(p, Color(1, 0.95, 0.8), 0.7)
+				fx.hit_spark(p, Color(1, 0.9, 0.7), 0.6)
 			else:
-				fx.magic_burst(p, BOLT_COL, 0.8)
+				fx.magic_burst(p, BOLT_COL, 1.0)
 			if r["state"] == "run" or r["state"] == "fight":
 				(r["m"] as CharacterModel).hit_flash()
 				r["hp"] = maxi(int(r["hp"]) - 1, 1)

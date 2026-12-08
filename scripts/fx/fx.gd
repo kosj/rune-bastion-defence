@@ -4,6 +4,11 @@ extends Node3D
 ## Textures: res://assets/fx (glow, spark, star, ring, rune, slash, crack, beam, flipbooks).
 
 var hq := true
+## Particle sizes as written (scale_amount). In this engine version a particle billboard drops the
+## particle's scale unless the material keeps it, so without this every sprite draws as a 1 m
+## quad. The battle's effects were tuned by eye at that size and leave it off; the title diorama,
+## seen from a few metres, turns it on.
+var keep_scale := false
 var _meshes := {}
 var _frost_mat: StandardMaterial3D
 var _ring_mesh: QuadMesh
@@ -33,7 +38,7 @@ static func tex(n: String) -> Texture2D:
 
 ## particle quad mesh for a texture/blend combination (cached)
 func _pmesh(t: String, additive := true, flip := false) -> QuadMesh:
-	var key := "%s_%s_%s" % [t, additive, flip]
+	var key := "%s_%s_%s_%s" % [t, additive, flip, keep_scale]
 	if _meshes.has(key):
 		return _meshes[key]
 	var m := StandardMaterial3D.new()
@@ -41,6 +46,7 @@ func _pmesh(t: String, additive := true, flip := false) -> QuadMesh:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if additive else BaseMaterial3D.BLEND_MODE_MIX
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = keep_scale
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = tex(t)
 	m.disable_receive_shadows = true
