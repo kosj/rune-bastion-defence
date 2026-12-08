@@ -620,6 +620,12 @@ static func corner_badge(target: Control, text: String, sz := 28, font_size := 1
 		if p and (not target.has_meta("badge_parent") or target.get_meta("badge_parent") != p):
 			target.set_meta("badge_parent", p)
 			p.child_order_changed.connect(lift, CONNECT_DEFERRED)
+			# off the parent when the target leaves it: a rebuilt title freed its buttons while the
+			# parent kept calling their lift ("Lambda capture at index 0 was freed" on each start)
+			target.tree_exiting.connect(func():
+				if is_instance_valid(p) and p.child_order_changed.is_connected(lift):
+					p.child_order_changed.disconnect(lift)
+				target.remove_meta("badge_parent"), CONNECT_ONE_SHOT)
 		lift.call()
 	# (deferred: the viewport resets the order in a deferred call queued when the child entered)
 	target.tree_entered.connect(hook, CONNECT_DEFERRED)

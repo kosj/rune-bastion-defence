@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pre-render the title-screen backdrops (one per hero) used while the 3D content streams in on the
-# web: the diorama at the opening camera pose, no UI, 2.4:1 so a centred crop fits any screen.
+# web: the diorama at the first camera pose of the entrance, no UI, 2.4:1 so a centred crop fits any screen.
 # Needs a display (e.g. Xvfb: DISPLAY=:77). Re-run whenever the title diorama changes.
 #   GODOT=<binary>  (default: godot)    SIZE=<w>x<h> render size (default 3240x1350, stored at 2880x1200)
 set -euo pipefail

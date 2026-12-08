@@ -7,7 +7,8 @@ var ui: Control
 var _select: Control
 var _hero: CharacterModel
 var _life: TitleLife   # the raid skirmish and the birds (scripts/menu/title_life.gd)
-var _intro := 1.0      # camera entrance 0..1 (only when the diorama shows at once, no picture)
+var _intro := 1.0      # camera entrance 0..1
+var _intro_hold := false  # the live scene builds under the backdrop picture: wait at the entrance's start
 var _par := Vector2.ZERO
 var _mouse_seen := false
 
@@ -20,13 +21,15 @@ func _ready() -> void:
 	Audio.play_music("menu")
 	if Content.has_all(_title_needs()):
 		_world_started = true
-		_intro = 0.0  # no backdrop picture to match: the camera may glide in
+		_intro = 0.0  # the camera glides in
 		_build_world()
 		Game.mark("menu_world_built")
 	else:
 		# web, first moments: the 3D models are still downloading (Content). Show the diorama as a
-		# pre-rendered picture of the opening camera pose and cross-fade to the live scene once it is
-		# built (tools/render_backdrops.sh renders the pictures).
+		# pre-rendered picture of the entrance's first camera pose and cross-fade to the live scene
+		# once it is built; the camera's entrance plays from there (tools/render_backdrops.sh renders
+		# the pictures). It used to be a picture of where the entrance ends, so on the web, where the
+		# models always come after the first frame, the title never had its entrance
 		_show_backdrop()
 	Content.chunk_ready.connect(_on_chunk_ready)
 	Game.mark("menu_built")
@@ -151,6 +154,8 @@ func _on_content_ready() -> void:
 	if Game._busy or not is_inside_tree():
 		return  # already on the way into a battle (the content arrived behind its wait card)
 	# build in small steps (one new model per frame) so the menu stays responsive meanwhile
+	_intro = 0.0
+	_intro_hold = true
 	_async_build = true
 	await _build_world()
 	_async_build = false
@@ -166,9 +171,10 @@ func _on_content_ready() -> void:
 			return
 		await get_tree().process_frame
 	_t = 0.0
+	_intro_hold = false
 	if _backdrop:
 		var tw := create_tween()
-		tw.tween_property(_backdrop, "modulate:a", 0.0, 0.9).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(_backdrop, "modulate:a", 0.0, 0.7).set_trans(Tween.TRANS_SINE)
 		tw.tween_callback(_backdrop.queue_free)
 		_backdrop = null
 
@@ -347,7 +353,11 @@ func _build_world() -> void:
 	add_child(cam)
 	_life.armed = true
 
+const INTRO_SECS := 3.2
+
 func _process(delta: float) -> void:
+	if _intro_hold:
+		delta = 0.0  # the orbit waits at its start too, under the picture
 	_t += delta
 	if cam == null:
 		return
@@ -355,10 +365,12 @@ func _process(delta: float) -> void:
 	var r := 9.5
 	var pos := Vector3(1.5 + sin(a) * r, 2.3 + sin(_t * 0.15) * 0.2, 5.5 + cos(a) * r)
 	var look := Vector3(1.2, 2.7, -1.0)
-	# entrance: the camera glides down from a high, wide view onto its usual orbit
+	# entrance: the camera glides down from a high, wide view onto its usual orbit, slow to start
+	# (it leaves the picture it cross-fades from) and slow to settle
 	if _intro < 1.0:
-		_intro = minf(_intro + delta / 2.8, 1.0)
-		var e := pow(1.0 - _intro, 3.0)
+		if not _intro_hold:
+			_intro = minf(_intro + minf(delta, 0.05) / INTRO_SECS, 1.0)
+		var e := 1.0 - smoothstep(0.0, 1.0, _intro)
 		pos += Vector3(-2.2, 3.4, 5.5) * e
 		look += Vector3(0, -1.2, -2.0) * e
 	# desktop: the scene leans a little with the pointer (depth between the towers and the castle)
@@ -489,29 +501,47 @@ func _build_title(first := false) -> void:
 		_title_root.visible = false
 	if not first:
 		return
-	# entrance: title drops in, ribbon unfurls, the buttons fade up in turn
+	# entrance: title drops in, ribbon unfurls, the buttons fade up in turn. Everything waits hidden
+	# until the frames come steadily (_entrance): on the web the first frames of the title take
+	# hundreds of milliseconds each (textures upload, shaders compile, the chunks download beside
+	# them), and a one-second entrance started with them was over in two frames: the title simply
+	# appeared, as if there were no entrance at all
 	title.modulate.a = 0.0
-	title.position.y -= 40
+	sub.scale = Vector2(0.0, 1.0)
+	var fades: Array[Control] = [play, btns[0].get_parent(), gear]
+	for c in fades:
+		c.modulate.a = 0.0
+	_entrance(title, sub, vb, fades, t)
+
+## Waits for a few short frames in a row (at most 2.5 s), then plays the title's entrance.
+func _entrance(title: Control, sub: Control, vb: Control, fades: Array[Control], t: bool) -> void:
+	var calm := 0
+	var waited := 0.0
+	while calm < 3 and waited < 2.5:
+		var a := Time.get_ticks_msec()
+		await get_tree().process_frame
+		if not is_inside_tree() or not is_instance_valid(title):
+			return
+		var dt := (Time.get_ticks_msec() - a) / 1000.0
+		waited += dt
+		calm = calm + 1 if dt < 0.05 else 0
+	var ty := title.position.y
+	title.position.y = ty - 40
 	var tw := title.create_tween().set_parallel(true)
 	tw.tween_property(title, "modulate:a", 1.0, 0.8)
-	tw.tween_property(title, "position:y", title.position.y + 40, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(title, "position:y", ty, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	# the pennant wipes out from its hoist (left on a wide screen, the middle upright)
-	sub.scale = Vector2(0.0, 1.0)
-	(func():
-		sub.pivot_offset = Vector2(sub.size.x * 0.5 if t else 0.0, sub.size.y * 0.5)
-		var t2 := sub.create_tween()
-		t2.tween_property(sub, "scale:x", 1.0, 0.45).set_delay(0.4).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)).call_deferred()
+	sub.pivot_offset = Vector2(sub.size.x * 0.5 if t else 0.0, sub.size.y * 0.5)
+	var t2 := sub.create_tween()
+	t2.tween_property(sub, "scale:x", 1.0, 0.45).set_delay(0.4).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
 	# the button column slides in from the near edge (from below, upright) as the buttons fade up
-	(func():
-		var prop := "position:y" if t else "position:x"
-		var home: float = vb.position.y if t else vb.position.x
-		vb.set_indexed(prop, home + (36.0 if t else -56.0))
-		var t4 := vb.create_tween()
-		t4.tween_property(vb, prop, home, 0.6).set_delay(0.45).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)).call_deferred()
+	var prop := "position:y" if t else "position:x"
+	var home: float = vb.position.y if t else vb.position.x
+	vb.set_indexed(prop, home + (36.0 if t else -56.0))
+	var t4 := vb.create_tween()
+	t4.tween_property(vb, prop, home, 0.6).set_delay(0.45).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
 	var k := 0
-	for c in [play, btns[0].get_parent(), gear]:
-		var cc := c as Control
-		cc.modulate.a = 0.0
+	for cc in fades:
 		var t3 := cc.create_tween()
 		t3.tween_interval(0.5 + k * 0.08)
 		t3.tween_property(cc, "modulate:a", 1.0, 0.25)

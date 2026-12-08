@@ -111,7 +111,7 @@ func _ready() -> void:
 		get_tree().root.add_child.call_deferred(_menu)
 		_shots_at = [3.0, 6.0]
 		if args.has("backdrop"):
-			# title backdrop for the streamed start: the diorama at the opening camera pose, no UI
+			# title backdrop for the streamed start: the diorama at the entrance's first camera pose, no UI
 			_shots_at = []
 			get_tree().create_timer(3.0).timeout.connect(_render_backdrop)
 		if args.has("start_at"):
@@ -1312,7 +1312,8 @@ func _lod_probe() -> void:
 func _render_backdrop() -> void:
 	_menu.ui.visible = false
 	_menu._t = 0.0
-	_menu._intro = 1.0
+	_menu._intro = 0.0  # where the camera's entrance starts: the live scene takes over from here
+	_menu._intro_hold = true
 	if _menu._life:
 		_menu._life.queue_free()  # the picture is the still opening pose: no raid, no birds
 	for i in 4:

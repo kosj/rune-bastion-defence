@@ -99,8 +99,13 @@ func _process_modification_with_delta(delta: float) -> void:
 	var tw := sin(_t * TAU / _twist_len + _sway_ph * 1.7)
 	_update_look(delta)
 	var d := deg_to_rad(1.0) * k
-	# pelvis tilts over the standing leg; the legs turn back so the feet stay planted, and the
-	# resting leg's knee gives a little
+	# where the clip puts the feet: everything below moves the hips, and the legs are bent back
+	# to these afterwards (_plant). Turning the pelvis about its own centre lifted one foot and
+	# sank the other, its twist and the breath swung both feet, and the resting knee drew its foot
+	# back and up: on the ground the hero seemed to float a few centimetres above his soles
+	var feet := _feet(sk)
+	# pelvis tilts over the standing leg and moves across onto it, a little lower while the other
+	# knee gives
 	_rot(sk, "Hips", Vector3.BACK, 3.4 * s * d)
 	_rot(sk, "Hips", Vector3.UP, 2.6 * tw * d)
 	_rot(sk, "Hips", Vector3.RIGHT, 0.6 * b * d)
@@ -112,6 +117,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	_rot(sk, "LeftLeg", Vector3.RIGHT, 8.0 * rest_l * d)
 	_rot(sk, "RightUpLeg", Vector3.RIGHT, -4.0 * rest_r * d)
 	_rot(sk, "RightLeg", Vector3.RIGHT, 8.0 * rest_r * d)
+	_shift_hips(sk, Vector3(HIP_SHIFT * s, -HIP_DROP * absf(s), 0.0) * k)
+	_plant(sk, feet)
 	# the spine bends back the other way (shoulders stay level) and the chest rises with each
 	# breath, lifting the shoulders
 	_rot(sk, "Spine", Vector3.BACK, -2.2 * s * d)
@@ -170,13 +177,69 @@ func _update_look(delta: float) -> void:
 	_look_v += acc * delta
 	_look += _look_v * delta
 
+## Hips move this far toward the standing leg and down at the end of the shift (skeleton units:
+## a VARCO character's hips are at about 0.5, so 0.015 is some 3 cm on a hero).
+const HIP_SHIFT := 0.015
+const HIP_DROP := 0.006
+const LEGS := [["LeftUpLeg", "LeftLeg", "LeftFoot"], ["RightUpLeg", "RightLeg", "RightFoot"]]
+
+## The feet as the clip poses them, skeleton space: {foot bone: Transform3D}.
+func _feet(sk: Skeleton3D) -> Dictionary:
+	var out := {}
+	for leg in LEGS:
+		var f := _bone(leg[2])
+		if f >= 0 and _bone(leg[0]) >= 0 and _bone(leg[1]) >= 0:
+			out[f] = sk.get_bone_global_pose(f)
+	return out
+
+func _shift_hips(sk: Skeleton3D, by: Vector3) -> void:
+	var h := _bone("Hips")
+	if h < 0 or by == Vector3.ZERO:
+		return
+	var parent := sk.get_bone_parent(h)
+	var pb := sk.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY
+	sk.set_bone_pose_position(h, sk.get_bone_pose_position(h) + pb.inverse() * by)
+
+## Two-bone IK back to the clip's feet: the knee opens or closes to the hip-to-foot distance, the
+## thigh swings the foot onto its spot, and the foot takes back its own turn.
+func _plant(sk: Skeleton3D, feet: Dictionary) -> void:
+	for leg in LEGS:
+		var a := _bone(leg[0])
+		var b := _bone(leg[1])
+		var c := _bone(leg[2])
+		if not feet.has(c):
+			continue
+		var want: Transform3D = feet[c]
+		var pa := sk.get_bone_global_pose(a).origin
+		var pb := sk.get_bone_global_pose(b).origin
+		var pc := sk.get_bone_global_pose(c).origin
+		var l1 := pa.distance_to(pb)
+		var l2 := pb.distance_to(pc)
+		var dist := clampf(pa.distance_to(want.origin), absf(l1 - l2) + 0.001, l1 + l2 - 0.001)
+		var u := pa - pb
+		var v := pc - pb
+		var n := u.cross(v)
+		if n.length() < 0.000001:
+			n = Vector3.RIGHT
+		var cur := u.angle_to(v)
+		var goal := acos(clampf((l1 * l1 + l2 * l2 - dist * dist) / (2.0 * l1 * l2), -1.0, 1.0))
+		_rot_i(sk, b, n.normalized(), goal - cur)
+		pc = sk.get_bone_global_pose(c).origin
+		var from := pc - pa
+		var to := want.origin - pa
+		var ax := from.cross(to)
+		if ax.length() > 0.000001:
+			_rot_i(sk, a, ax.normalized(), from.angle_to(to))
+		var lp := sk.get_bone_global_pose(b).basis.get_rotation_quaternion()
+		sk.set_bone_pose_rotation(c, lp.inverse() * want.basis.get_rotation_quaternion())
+
 ## Turns a bone about an axis of the skeleton (not of the bone): the axis is carried into the
 ## parent's space, where the bone's pose rotation lives.
 func _rot(sk: Skeleton3D, bone_name: String, axis: Vector3, ang: float) -> void:
-	if absf(ang) < 0.00001:
-		return
-	var bi := _bone(bone_name)
-	if bi < 0:
+	_rot_i(sk, _bone(bone_name), axis, ang)
+
+func _rot_i(sk: Skeleton3D, bi: int, axis: Vector3, ang: float) -> void:
+	if absf(ang) < 0.00001 or bi < 0:
 		return
 	var parent := sk.get_bone_parent(bi)
 	var pq := Quaternion.IDENTITY
