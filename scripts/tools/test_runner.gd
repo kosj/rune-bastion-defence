@@ -43,6 +43,13 @@ func _ready() -> void:
 	if args.has("lang"):
 		Game.language = args["lang"]
 		Lang.apply(Game.language)
+	if args.has("perf"):
+		# headless waits low_processor_usage_mode_sleep_usec (6.9 ms) after every frame because no
+		# window can draw: that wait used to be most of the measured frame. With --fixed-fps 60 and no
+		# wait the frame time is the CPU work itself
+		OS.low_processor_usage_mode_sleep_usec = 0
+	if args.has("decorcell"):
+		Terrain.decor_cell = float(args["decorcell"])
 	if args.has("perf_off"):
 		# A/B cost probe: switch a whole subsystem off for every node that enters the tree
 		var off: String = args["perf_off"]
@@ -539,6 +546,15 @@ func _process(delta: float) -> void:
 					if (L2.towers[k] as Tower).type == f.split(":")[1]:
 						fp = (L2.towers[k] as Tower).global_position
 						break
+			elif f.begins_with("decor:"):
+				# decor:<model>: the placed copy nearest the middle of the map
+				var xs: Array = L2.terrain.decor_xf.get(f.split(":")[1], [])
+				var mid := Vector3(L2.cam_rig.bounds.get_center().x, 0, L2.cam_rig.bounds.get_center().y)
+				var best := INF
+				for x: Transform3D in xs:
+					if x.origin.distance_to(mid) < best:
+						best = x.origin.distance_to(mid)
+						fp = x.origin
 			elif f == "hero" and L2.hero:
 				fp = L2.hero.global_position
 			elif f == "portal":
@@ -1467,6 +1483,10 @@ func _perf_tick() -> void:
 		print("PERF level=%s hq=%s frames=%d frame=%.2fms p95=%.2fms process=%.2fms physics=%.2fms render_cpu=%.2fms draws=%.0f prims=%.0f objs=%.0f nodes=%d enemies=%.1f towers=%d" % [
 			LevelMain.I.def["id"], Game.high_quality, ft.size(), mean.call("ft"), p95, mean.call("pt"), mean.call("ph"), mean.call("rc"),
 			mean.call("dc"), mean.call("pr"), mean.call("ob"), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), mean.call("en"), LevelMain.I.towers.size()])
+		print("MEM video=%.0fMB textures=%.0fMB buffers=%.0fMB static=%.0fMB objects=%d resources=%d" % [
+			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+			Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+			Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)])
 		if Prof.on:
 			var nf: int = ft.size()
 			var keys: Array = Prof.acc.keys()
@@ -1523,13 +1543,12 @@ func _perf_split() -> void:
 	for k in ["base"] + phases.keys():
 		if k != "base":
 			phases[k].call(false)
-		var acc := 0.0
-		var n := 0
-		for f in 90:
+		# real frame time (headless, no frame wait, --fixed-fps): TIME_PROCESS reads wrong there
+		await get_tree().process_frame
+		var t0 := Time.get_ticks_usec()
+		for f in 120:
 			await get_tree().process_frame
-			acc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
-			n += 1
-		res[k] = acc / n
+		res[k] = (Time.get_ticks_usec() - t0) / 1000.0 / 120.0
 		if k != "base":
 			phases[k].call(true)
 		for f in 10:

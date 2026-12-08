@@ -398,6 +398,36 @@ func _tuft_mesh() -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
 
+## Heavy placed props are drawn as one MultiMesh per decor_cell square instead of one per model. The
+## renderer culls and picks the LOD of a MultiMesh as a whole by its bounding box: one that spans
+## the map was always drawn in full (every tree off screen, and again in each shadow cascade) and
+## at the closest LOD. Cells let the camera and each cascade skip the props outside them.
+static var decor_cell := 20.0  # 0: one MultiMesh per model (test_runner decorcell=0, A/B)
+
+## Only models with many triangles are split: every part is a draw call more in each pass, and
+## flowers or fences cost less to draw whole than to cull.
+const DECOR_SPLIT_TRIS := 7000
+
+static func _heavy(name: String) -> bool:
+	var m := Assets.mesh(name)
+	if m == null:
+		return false
+	var tris := 0
+	for i in m.get_surface_count():
+		tris += (m as ArrayMesh).surface_get_array_index_len(i) / 3 if m is ArrayMesh else 0
+	return tris >= DECOR_SPLIT_TRIS
+
+func _decor_cells(xf: Array) -> Array:
+	if decor_cell <= 0.0:
+		return [xf]
+	var cells := {}
+	for x: Transform3D in xf:
+		var k := Vector2i(floori(x.origin.x / decor_cell), floori(x.origin.z / decor_cell))
+		if not cells.has(k):
+			cells[k] = []
+		(cells[k] as Array).append(x)
+	return cells.values()
+
 func scatter_decor(defs: Array, seed_val: int) -> void:
 	## defs: [ [model_name, count, min_spacing, region("edge"/"inner"/"any"), scale_min, scale_max], ... ]
 	var rng := RandomNumberGenerator.new()
@@ -442,10 +472,13 @@ func scatter_decor(defs: Array, seed_val: int) -> void:
 		(decor_xf[name] as Array).append_array(xf)
 		# low quality (phones): only trees and houses keep shadow-map shadows; small props skip the shadow pass
 		var shadows: bool = region != "tiny" and (Game.high_quality or name.begins_with("tree") or name == "house")
-		var mmi := Assets.multimesh(name, xf, self, shadows)
-		if mmi and name in ["lamp", "crystals", "house", "barrels", "fence"] and decor_snow > 0.0:
-			mmi.material_overlay = Assets.snow_overlay()
-		elif mmi and (decor_colorize.a > 0.0 or decor_snow > 0.0):
-			var em := Assets.env_material(mmi.multimesh.mesh, decor_colorize, decor_snow)
-			if em:
-				mmi.material_override = em
+		var em: Material = null  # one themed material for all the parts of a model
+		for part in (_decor_cells(xf) if _heavy(name) else [xf]):
+			var mmi := Assets.multimesh(name, part, self, shadows)
+			if mmi and name in ["lamp", "crystals", "house", "barrels", "fence"] and decor_snow > 0.0:
+				mmi.material_overlay = Assets.snow_overlay()
+			elif mmi and (decor_colorize.a > 0.0 or decor_snow > 0.0):
+				if em == null:
+					em = Assets.env_material(mmi.multimesh.mesh, decor_colorize, decor_snow)
+				if em:
+					mmi.material_override = em

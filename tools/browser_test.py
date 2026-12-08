@@ -1,8 +1,11 @@
 """Load the hosted web build in headless Chrome (SwiftShader WebGL2), capture console + screenshots.
 Usage: browser_test.py <dir> <out_prefix> [w h] [--play] [--early] [--mobile] [--query=pack=mobile]
-                       [--locale=ko-KR] [--throttle=Mbit/s] [--nosw] [--revisit] [--smoke] [--glcount]
+                       [--locale=ko-KR] [--throttle=Mbit/s] [--nosw] [--revisit] [--smoke] [--glcount] [--cpu]
 --glcount: real WebGL draw calls per frame in the battle (Godot's own counter leaves out the depth
-           prepass), e.g. to compare --mobile (phones skip the prepass) with desktop"""
+           prepass), e.g. to compare --mobile (phones skip the prepass) with desktop
+--cpu:     main-thread time of each frame (the engine's requestAnimationFrame callback: scripts,
+           animation, culling and issuing the GL calls; the GPU process draws on its own) in the first
+           battle with its first two waves called in, mean / p95 / worst"""
 import asyncio, sys, threading, http.server, functools, os, time
 from playwright.async_api import async_playwright
 
@@ -18,6 +21,12 @@ SMOKE = "--smoke" in sys.argv
 CARD_WAIT = float(next((a.split("=")[1] for a in sys.argv if a.startswith("--card-wait=")), "1.5"))  # s on the briefing card  # exit 1 on page errors, engine errors or missing milestones (CI)  # after the title screen, load the page again (service-worker cache)  # no service worker: its requests bypass the network throttle  # press start before the streamed content has arrived (wait card)
 MOBILE = "--mobile" in sys.argv
 GLCOUNT = "--glcount" in sys.argv
+CPU = "--cpu" in sys.argv
+CPU_HOOK = """(() => {
+  const st = window.__cpu = {on: false, t: []}; const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (cb) => raf((ts) => { const a = performance.now();
+    try { cb(ts); } finally { if (st.on) st.t.push(performance.now() - a); } });
+})();"""
 ANDROID_UA = "--android-ua" in sys.argv  # phone user agent (web_android feature) on the desktop click flow
 GL_HOOK = """(() => {
   const P = WebGL2RenderingContext.prototype; const st = window.__gl = {draws: 0, frames: 0, on: false};
@@ -75,6 +84,8 @@ async def main():
         pg.set_default_timeout(120000)
         if GLCOUNT:
             await pg.add_init_script(GL_HOOK)
+        if CPU:
+            await pg.add_init_script(CPU_HOOK)
         if PLAY:
             await pg.add_init_script(COMPILE_HOOK)
         logs = []
@@ -181,6 +192,18 @@ async def main():
                 await pg.wait_for_timeout(4000)
                 g = await pg.evaluate("Object.assign(window.__gl, {on: false})")
                 print("GLCOUNT %.1f draws/frame over %d frames" % (g["draws"] / max(g["frames"], 1), g["frames"]))
+            if CPU:
+                # call the first waves in (Space) and time the frames while they walk the road
+                await pg.keyboard.press("Space")
+                await pg.wait_for_timeout(6000)
+                await pg.keyboard.press("Space")
+                await pg.evaluate("Object.assign(window.__cpu, {t: [], on: true})")
+                await pg.wait_for_timeout(15000)
+                t = sorted(await pg.evaluate("(window.__cpu.on = false, window.__cpu.t)"))
+                if t:
+                    print("CPU main thread per frame: mean %.2f ms  p95 %.2f  worst %.1f  over %d frames" % (
+                        sum(t) / len(t), t[int(len(t) * 0.95)], t[-1], len(t)))
+                await pg.screenshot(path=out + "_cpu.png")
             # tap the hero portrait, then the ground (hero move); then press pause
             await pg.mouse.click(63, H - 128 + 2 + 49)
             await pg.wait_for_timeout(800)
