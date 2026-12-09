@@ -23,6 +23,40 @@ const FIGHTS := {
 }
 const RUN_SPEED := 2.6
 # (the blows land at CharacterModel.attack_impact(), as in battle)
+# How an exchange flows. Every attack clip stands still in its first pose for 0.43 s before it
+# moves: played from the start, each blow began with a frozen stance (the goblin froze where it
+# stopped running, the defender froze before every cut). Swings start just short of the motion.
+const LEAD := 0.06          # seconds of the held start kept, for the blend to ease out of
+const ARRIVE := 0.7         # metres short of its spot where a goblin's swing starts (it closes in mid-swing)
+const SWING_SPEED := 1.4    # the goblin's blow
+const CUT_SPEED := 1.7      # the defender's
+const REEL_SPEED := 1.5
+const REEL_PART := 0.5      # of the hit clip played before the goblin's next swing takes over
+# Weight in the blows: a damped spring (critically, angular rate W) pulls each fighter back to
+# his place, and every blow kicks it (m/s): the goblin bounces off the shield, staggers back
+# from a cut and is thrown back as it falls; the defender gives a little as he blocks.
+const GOB_W := 3.7          # (at the arrival it closes the last ARRIVE metres at running speed)
+const DEF_W := 6.0
+const KICK_BLOCK := 1.0
+const KICK_BRACE := 1.2
+const KICK_REEL := 3.2
+const KICK_DEATH := 3.0
+# ...and leans them back about the feet (angular springs, rad/s): a reel, a bounce off the shield,
+# the defender's give as he blocks
+const LEAN_W := 8.0
+const LEAN_REEL := 3.6
+const LEAN_BLOCK := 1.1
+const LEAN_BRACE := 1.5
+# A blocked blow still jolts the defender: a moment of his hit clip (its flinch, from BRACE_FROM)
+# before he cuts back, while the goblin's swing plays out slower (RECOVER_SPEED). Without it the
+# goblin struck a statue, and the counter came from nowhere.
+const BRACE_FROM := 0.3
+const BRACE_SPEED := 1.4
+const BRACE_T := 0.28
+const RECOVER_SPEED := 0.8
+const CUT_FOLLOW := 0.12    # seconds of the follow-through after a cut lands
+const SETTLE_BLEND := 0.45  # from there back into the stance
+const FLASH := 0.2          # hit flash strength (CharacterModel.hit_flash)
 const BOLT_COL := Color(0.72, 0.45, 1.0)
 const BOLT_HEAD := Color(0.8, 0.6, 1.0, 0.9)
 const STEEL := Color(0.85, 0.92, 1.0)    # a blow caught on a shield or a blade
@@ -104,14 +138,14 @@ func _process(delta: float) -> void:
 		if _unit_t[u] <= 0.0:
 			_unit_t.erase(u)
 			if is_instance_valid(u):
-				(u as CharacterModel).play("idle")
+				(u as CharacterModel).play("idle", 1.0, 0.25)
 				_turn(u, float(u.get_meta("yaw0", 0.0)))
 	if _cheer_t >= 0.0:
 		_cheer_t -= delta
 		if _cheer_t < 0.0:
 			for c in defenders:
 				if is_instance_valid(c):
-					c.play("idle")
+					c.play("idle", 1.0, 0.4)
 	_bird_next -= delta
 	if _bird_next <= 0.0 and shown:
 		_bird_next = randf_range(11.0, 19.0)
@@ -147,7 +181,9 @@ func _start_raid() -> void:
 			"m": gob[i], "def": dm, "hero": di == 0, "path": path, "d": 0.0,
 			"state": "wait", "wait": 0.2 + i * randf_range(1.1, 1.5),
 			"hp": 3 if di == 0 else 2, "ft": 0.0, "beat": "", "bt": 0.0,
-			"dead_t": -1.0, "home_t": -1.0,
+			"dead_t": -1.0, "home_t": -1.0, "spot": spot, "post": post,
+			"x": Vector3.ZERO, "v": Vector3.ZERO, "dx": Vector3.ZERO, "dv": Vector3.ZERO,
+			"gl": 0.0, "glv": 0.0, "dl": 0.0, "dlv": 0.0,
 		}
 		_raid.append(r)
 
@@ -204,19 +240,26 @@ func _run_raid(delta: float) -> void:
 				var at: Array = _along(r["path"], minf(float(r["d"]), L))
 				m.global_position = at[0]
 				m.rotation.y = atan2((at[1] as Vector3).x, (at[1] as Vector3).z)
-				# the defender sees it coming and turns to meet it
-				if m.global_position.x < 12.5:
+				# the defender sees it coming and turns to meet it: once it is close (from further off
+				# he stood side-on, staring for seconds at a goblin still off the screen)
+				if m.global_position.distance_to(dm.global_position) < 3.5:
 					_track(dm, m.global_position, delta)
-				if float(r["d"]) >= L:
+				if float(r["d"]) >= L - ARRIVE:
+					# into the fight without stopping: the swing starts in stride and the spring
+					# carries it the last steps, slowing (no stop-then-swing)
 					r["state"] = "fight"
 					r["ft"] = 0.0
-					m.rotation.y = _face(m, dm.global_position)
-					_beat(r, "swing")
+					r["x"] = m.global_position - (r["spot"] as Vector3)
+					r["v"] = (at[1] as Vector3) * RUN_SPEED
+					_beat(r, "swing", 0.22)
 			"fight":
 				settled = false
 				_track(dm, m.global_position, delta)
+				m.rotation.y = lerp_angle(m.rotation.y, _face(m, dm.global_position), clampf(delta * 10.0, 0.0, 1.0))
+				_settle(r, delta)
 				_fight(r, delta)
 			"dead":
+				_settle(r, delta)
 				# fallen: lie still a moment, then sink into the ground
 				r["dead_t"] = float(r["dead_t"]) + delta
 				var t := float(r["dead_t"]) - m.anim_length("death") - 0.6
@@ -228,9 +271,9 @@ func _run_raid(delta: float) -> void:
 				if float(r["home_t"]) >= 0.0:
 					r["home_t"] = float(r["home_t"]) - delta
 					if float(r["home_t"]) < 0.0:
-						_turn(dm, float(dm.get_meta("yaw0")), 0.4)
+						_turn(dm, float(dm.get_meta("yaw0")), 0.45)
 						if dm.current != "idle":
-							dm.play("idle")
+							dm.play("idle", 1.0, 0.3)
 				if m.visible or float(r["home_t"]) >= 0.0:
 					settled = false
 	var all_dead := _raid.all(func(x): return x["state"] == "dead")
@@ -240,6 +283,9 @@ func _run_raid(delta: float) -> void:
 			_cheered = true
 			_do_cheer()
 	if settled and _cheered:
+		for r in _raid:
+			(r["m"] as CharacterModel).lean(0.0)
+			(r["def"] as CharacterModel).lean(0.0)
 		_raid.clear()
 		_next = randf_range(RAID_GAP.x, RAID_GAP.y)
 
@@ -247,11 +293,60 @@ func _run_raid(delta: float) -> void:
 func _track(dm: Node3D, at: Vector3, delta: float) -> void:
 	var want := _face(dm, at)
 	var y := dm.global_rotation.y
-	dm.global_rotation = Vector3(0, lerp_angle(y, want, clampf(delta * 6.0, 0.0, 1.0)), 0)
+	dm.global_rotation = Vector3(0, lerp_angle(y, want, clampf(delta * 5.0, 0.0, 1.0)), 0)
+
+## The fighters' places: the springs (see GOB_W), and the defender's cut played out back into his
+## stance. (Only x and z: a fallen goblin sinks on its own.)
+func _settle(r: Dictionary, delta: float) -> void:
+	var dt := minf(delta, 0.05)
+	var m: CharacterModel = r["m"]
+	var dm: CharacterModel = r["def"]
+	var x: Vector3 = r["x"]
+	var v: Vector3 = r["v"]
+	v += (-GOB_W * GOB_W * x - 2.0 * GOB_W * v) * dt
+	x += v * dt
+	r["x"] = x
+	r["v"] = v
+	var p: Vector3 = (r["spot"] as Vector3) + x
+	m.global_position = Vector3(p.x, m.global_position.y, p.z)
+	var dx: Vector3 = r["dx"]
+	var dv: Vector3 = r["dv"]
+	dv += (-DEF_W * DEF_W * dx - 2.0 * DEF_W * dv) * dt
+	dx += dv * dt
+	r["dx"] = dx
+	r["dv"] = dv
+	dm.global_position = (r["post"] as Vector3) + dx
+	var gl := _lean_step(r, "gl", "glv", dt)
+	var dl := _lean_step(r, "dl", "dlv", dt)
+	m.lean(gl)
+	dm.lean(dl)
+	if r.has("cut_end"):
+		r["cut_end"] = float(r["cut_end"]) - delta
+		if float(r["cut_end"]) <= 0.0:
+			r.erase("cut_end")
+			dm.play("idle", 1.0, SETTLE_BLEND)
+
+func _lean_step(r: Dictionary, k: String, kv: String, dt: float) -> float:
+	var a := float(r[k])
+	var av := float(r[kv])
+	av += (-LEAN_W * LEAN_W * a - 2.0 * LEAN_W * av) * dt
+	a += av * dt
+	r[k] = a
+	r[kv] = av
+	return a
+
+## Starts a swing just short of where the clip starts to move (see LEAD). Returns the seconds until
+## the blow lands.
+func _swing(c: CharacterModel, speed: float, blend: float) -> float:
+	c.play("attack", speed, blend, true)
+	var from := maxf(c.attack_hold() - LEAD, 0.0)
+	if from > 0.0 and c.anim:
+		c.anim.seek(from, true)
+	return maxf(c.attack_impact() - from, 0.05) / speed
 
 ## One exchange, as beats: the goblin swings ("swing") and the blow is caught on the shield (or
 ## the hero's blade); the defender cuts back ("cut") and the goblin reels ("reel") or falls.
-func _beat(r: Dictionary, b: String) -> void:
+func _beat(r: Dictionary, b: String, blend: float) -> void:
 	r["beat"] = b
 	r["bt"] = 0.0
 	r["struck"] = false
@@ -259,65 +354,78 @@ func _beat(r: Dictionary, b: String) -> void:
 	var dm: CharacterModel = r["def"]
 	match b:
 		"swing":
-			m.play("attack", 1.6, 0.06, true)
+			r["hit_at"] = _swing(m, SWING_SPEED, blend)
 		"cut":
-			dm.play("attack", 1.5, 0.06, true)
+			r["hit_at"] = _swing(dm, CUT_SPEED, blend)
 		"reel":
-			m.play("hit", 2.2, 0.05, true)
+			m.play("hit", REEL_SPEED, blend, true)
 
 func _fight(r: Dictionary, delta: float) -> void:
 	r["bt"] = float(r["bt"]) + delta
 	var bt := float(r["bt"])
 	var m: CharacterModel = r["m"]
 	var dm: CharacterModel = r["def"]
+	var to_m := (m.global_position - dm.global_position) * Vector3(1, 0, 1)
+	to_m = to_m.normalized() if to_m.length_squared() > 0.0001 else Vector3.RIGHT
 	match r["beat"]:
 		"swing":
-			var hit_at := m.attack_impact() / 1.6
+			var hit_at := float(r["hit_at"])
 			if bt >= hit_at and not r["struck"]:
+				# caught: the goblin bounces off, the defender gives and flinches (BRACE_FROM)
 				r["struck"] = true
-				var to_m := (m.global_position - dm.global_position).normalized()
 				fx.hit_spark(dm.global_position + to_m * 0.5 + Vector3(0, 1.1, 0), STEEL, 1.0)
-			if bt >= hit_at + 0.12:
-				_beat(r, "cut")
+				r["v"] = (r["v"] as Vector3) + to_m * KICK_BLOCK
+				r["dv"] = (r["dv"] as Vector3) - to_m * KICK_BRACE
+				r["glv"] = float(r["glv"]) + LEAN_BLOCK
+				r["dlv"] = float(r["dlv"]) + LEAN_BRACE
+				m.play("attack", RECOVER_SPEED)
+				if dm.has("hit"):
+					r.erase("cut_end")
+					dm.play("hit", BRACE_SPEED, 0.08, true)
+					dm.anim.seek(BRACE_FROM, true)
+			if bt >= hit_at + BRACE_T:
+				# the counter, out of the flinch; it lands as the goblin's swing plays out
+				_beat(r, "cut", 0.15)
 		"cut":
-			var hit_at2 := dm.attack_impact() / 1.5
+			var hit_at2 := float(r["hit_at"])
 			if bt >= hit_at2 and not r["struck"]:
 				r["struck"] = true
 				var chest := m.global_position + Vector3(0, 0.75, 0)
-				m.hit_flash()
+				m.hit_flash(FLASH)
 				if r["hero"]:
 					fx.hit_spark(chest, EMBER, 1.4)
 				else:
 					fx.hit_spark(chest, Color(1, 0.95, 0.8), 1.0)
 				r["hp"] = int(r["hp"]) - (2 if r["hero"] else 1)
+				# the defender follows through, then eases back into his stance (_settle). Not at the
+				# clip's end: its last 0.3 s raise the blade back overhead for the next swing, and
+				# that read as a second, empty swing with a snap into the stance after it.
+				r["cut_end"] = CUT_FOLLOW
 				if int(r["hp"]) <= 0:
+					r["v"] = (r["v"] as Vector3) + to_m * KICK_DEATH
 					_die(r)
 					return
-				_beat(r, "reel")
-				# the defender finishes his swing, then settles back into his stance
-				r["cut_end"] = dm.anim_length("attack") / 1.5 - hit_at2
+				r["v"] = (r["v"] as Vector3) + to_m * KICK_REEL
+				r["glv"] = float(r["glv"]) + LEAN_REEL
+				_beat(r, "reel", 0.08)
 		"reel":
-			if r.has("cut_end"):
-				r["cut_end"] = float(r["cut_end"]) - delta
-				if float(r["cut_end"]) <= 0.0:
-					r.erase("cut_end")
-					dm.play("idle", 1.0, 0.2)
-			if bt >= m.anim_length("hit") / 2.2:
-				_beat(r, "swing")
+			# it recovers into its next swing before the hit clip has played out
+			if bt >= m.anim_length("hit") * REEL_PART / REEL_SPEED:
+				_beat(r, "swing", 0.2)
 
 func _die(r: Dictionary) -> void:
 	var m: CharacterModel = r["m"]
 	r["state"] = "dead"
 	r["dead_t"] = 0.0
 	r["home_t"] = 1.1
-	m.play("death2" if m.has("death2") and randf() < 0.5 else "death", 1.0, 0.05, true)
+	m.play("death2" if m.has("death2") and randf() < 0.5 else "death", 1.0, 0.1, true)
 	fx.dust(m.global_position, 0.6)
 
 func _do_cheer() -> void:
 	_cheer_t = 0.0
 	for c in defenders:
 		if is_instance_valid(c) and c.has("cheer"):
-			c.play("cheer", randf_range(0.95, 1.1), 0.15, true)
+			c.play("cheer", randf_range(0.95, 1.1), 0.3, true)
 			_cheer_t = maxf(_cheer_t, c.anim_length("cheer"))
 
 ## The goblin a tower shoots at: the front-most one still running in, inside the tower's reach.
@@ -453,7 +561,7 @@ func _move_shots(delta: float) -> void:
 			else:
 				fx.magic_burst(p, BOLT_COL, 1.0)
 			if r["state"] == "run" or r["state"] == "fight":
-				(r["m"] as CharacterModel).hit_flash()
+				(r["m"] as CharacterModel).hit_flash(FLASH)
 				r["hp"] = maxi(int(r["hp"]) - 1, 1)
 			if s.has("trail"):
 				fx.detach_trail(s["trail"])

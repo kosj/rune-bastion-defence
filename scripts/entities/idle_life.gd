@@ -30,6 +30,7 @@ var blade_in_hand := Vector3.ZERO
 ## The hand that holds it (Ren's bow is in the left hand).
 var blade_bone := "RightHand"
 var _ww := -1.0
+var _ww_rate := 7.0   # 1 / the clip's blend time (set_idle): the wrist turns with the blend
 
 var _w := 0.0
 var _t := 0.0
@@ -59,9 +60,12 @@ func _bone(n: String) -> int:
 		_bones[n] = get_skeleton().find_bone(n) if get_skeleton() else -1
 	return _bones[n]
 
-## Called by CharacterModel.play().
-func set_idle(on: bool) -> void:
+## Called by CharacterModel.play(), with the clip's blend time. (The wrist used to turn in a
+## fixed 0.14 s: into a slower blend - the title's fights ease back to idle over 0.25 s - the blade
+## flipped over while the arm was still in the swing.)
+func set_idle(on: bool, blend := -1.0) -> void:
 	want = on
+	_ww_rate = 1.0 / blend if blend > 0.0 else 7.0
 	if on:
 		active = true
 
@@ -74,7 +78,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_w = move_toward(_w, 1.0 if want else 0.0, delta * (1.6 if want else 8.0))
 	if _ww < 0.0:
 		_ww = 1.0 if want else 0.0
-	_ww = move_toward(_ww, 1.0 if want else 0.0, delta * 7.0)
+	_ww = move_toward(_ww, 1.0 if want else 0.0, delta * _ww_rate)
 	if wrist_twist != 0.0 and _ww > 0.0:
 		var hb := _bone(blade_bone)
 		if hb >= 0:

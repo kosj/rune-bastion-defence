@@ -36,6 +36,8 @@ var body: MeshInstance3D
 var model_name := ""
 var current := ""
 var flash := 0.0
+const FLASH_T := 0.16
+var _flash_k := 0.55
 var _flash_mat: StandardMaterial3D
 var _base_mat: Material
 var _inst: Node3D
@@ -216,6 +218,12 @@ static func _shift_motion(a: Animation, by: float) -> void:
 			a.track_set_key_time(t, k, a.track_get_key_time(t, k) - by)
 	a.length = maxf(a.length - by, 0.05)
 
+## Seconds the attack clip holds its first pose before the swing moves.
+func attack_hold() -> float:
+	if anim == null or not anim.has_animation("attack"):
+		return 0.0
+	return _hold(anim.get_animation("attack"))
+
 ## Seconds into the attack clip at which the blow lands (its held start plus ATTACK_IMPACT).
 func attack_impact() -> float:
 	if anim == null or not anim.has_animation("attack"):
@@ -349,6 +357,14 @@ func add_idle_life(amount := 1.0) -> void:
 	skel.add_child(life)
 	life.set_idle(current == "idle")
 
+## Leans the whole body back about the feet (radians): the title's fights give each blow some
+## weight with it (TitleLife).
+func lean(back: float) -> void:
+	if _inst == null:
+		return
+	var base := deg_to_rad(float(BODY_FIX[model_name][0])) if BODY_FIX.has(model_name) else 0.0
+	_inst.rotation.x = base - back
+
 func has(n: String) -> bool:
 	return anim != null and anim.has_animation(n)
 
@@ -366,7 +382,7 @@ func play(n: String, speed := 1.0, blend := -1.0, restart := false) -> void:
 		return
 	current = n
 	if life:
-		life.set_idle(n == "idle")
+		life.set_idle(n == "idle", blend)
 	anim.speed_scale = speed
 	anim.play(n, blend)
 	if restart:
@@ -377,13 +393,17 @@ func anim_length(n: String) -> float:
 		return anim.get_animation(n).length
 	return 1.0
 
-func hit_flash() -> void:
+## A white flash over the body on a hit, fading out over FLASH_T. `strength`: its opacity at the
+## start (the title's close camera uses a softer one: at full strength a goblin a few metres off
+## turned into a white ghost for a moment).
+func hit_flash(strength := 0.55) -> void:
 	if body == null:
 		return
-	flash = 0.12
+	flash = FLASH_T
+	_flash_k = strength
 	if _flash_mat == null:
 		_flash_mat = StandardMaterial3D.new()
-		_flash_mat.albedo_color = Color(1, 1, 1, 0.55)
+		_flash_mat.albedo_color = Color(1, 1, 1, strength)
 		_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -394,3 +414,7 @@ func _process(delta: float) -> void:
 		flash -= delta / maxf(Engine.time_scale, 0.05)  # real time: no stuck white flash in slow motion
 		if flash <= 0.0 and body:
 			body.material_overlay = null
+		elif _flash_mat:
+			# out with an ease, not off in one frame
+			var k := flash / FLASH_T
+			_flash_mat.albedo_color.a = _flash_k * k * (2.0 - k)
