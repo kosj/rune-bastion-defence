@@ -36,7 +36,7 @@ var _ww_rate := 7.0   # 1 / the clip's blend time (set_idle): the wrist turns wi
 ## then steps there, one foot at a time. (Turned as a whole, a standing figure swivelled on its
 ## soles: the feet skated round under it.)
 var step_turns := false
-const STEP_T := 0.26          # seconds a step takes
+const STEP_T := 0.22          # seconds a step takes
 const STEP_LIFT := 0.08       # of the leg's length
 const STEP_YAW := 0.33        # radians a planted foot may be turned from the clip's before it steps
 const STEP_DIST := 0.14       # of the leg's length
@@ -44,6 +44,15 @@ const STEP_TIDY := 0.6        # standing still this long, the feet tidy up small
 var _pins := {}               # foot bone -> {"at": world transform, "from": ..., "t": 0..1 or -1}
 var _still := 0.0
 var _leg := 0.0
+var _yaw_prev := INF          # the body's heading last frame, and how fast it turns (rad/s):
+var _yaw_rate := 0.0          # a step lands where the foot will be by the time it is down
+## How far (radians, + = the way the body's yaw grows) the body still has to turn toward where
+## it is going (set by whoever turns it, e.g. TitleLife). The head and then the chest lead the
+## turn: a turn starts with a look, the shoulders follow and the hips and feet come last.
+var turn_lead := 0.0
+var _lead := 0.0
+var _lead_v := 0.0
+var _leading := false
 
 var _w := 0.0
 var _t := 0.0
@@ -117,6 +126,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var s := sin(_t * TAU / _sway_len + _sway_ph)
 	var tw := sin(_t * TAU / _twist_len + _sway_ph * 1.7)
 	_update_look(delta)
+	_update_lead(delta)
 	var d := deg_to_rad(1.0) * k
 	# where the clip puts the feet: everything below moves the hips, and the legs are bent back
 	# to these afterwards (_plant). Turning the pelvis about its own centre lifted one foot and
@@ -148,6 +158,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	_rot(sk, "Spine1", Vector3.RIGHT, -1.2 * b * d)
 	_rot(sk, "Spine2", Vector3.RIGHT, -1.8 * b * d)
 	_rot(sk, "Spine2", Vector3.UP, _look.x * 0.15 * k)
+	# the chest into the turn ahead of the hips (with the head: _update_look)
+	_rot(sk, "Spine", Vector3.UP, _lead * 0.12 * _w)
+	_rot(sk, "Spine1", Vector3.UP, _lead * 0.14 * _w)
+	_rot(sk, "Spine2", Vector3.UP, _lead * 0.16 * _w)
 	var lift := (b + 1.0) * 0.5
 	_rot(sk, "LeftShoulder", Vector3.BACK, 2.6 * lift * d)
 	_rot(sk, "RightShoulder", Vector3.BACK, -2.6 * lift * d)
@@ -181,6 +195,22 @@ func _aim_blade(sk: Skeleton3D) -> void:
 	if axis.length() < 0.0001:
 		return
 	_rot(sk, blade_bone, axis.normalized(), cur.angle_to(to) * _ww)
+
+## turn_lead, smoothed (a damped spring, so a turn that starts at once still eases the chest round),
+## and the head: while there is a turn to make it looks where the body is going.
+func _update_lead(delta: float) -> void:
+	var want := clampf(turn_lead, -1.0, 1.0)
+	var w := 9.0
+	_lead_v += ((want - _lead) * w * w - _lead_v * 2.0 * w) * delta
+	_lead += _lead_v * delta
+	if absf(turn_lead) > 0.12:
+		_leading = true
+		_look_to = Vector2(clampf(turn_lead, -1.1, 1.1), 0.0)
+		_look_hold = 0.9
+	elif _leading:
+		_leading = false
+		_look_to = Vector2.ZERO
+		_look_hold = randf_range(1.5, 3.0)
 
 ## Now and then a new place to look at (often straight ahead again), reached with a damped spring:
 ## quick to start, soft to settle, like a real turn of the head.
@@ -222,6 +252,11 @@ func _pinned(sk: Skeleton3D, feet: Dictionary, delta: float) -> Dictionary:
 		var c := _bone(LEGS[0][2])
 		_leg = (g * sk.get_bone_global_rest(a).origin).distance_to(g * sk.get_bone_global_rest(b).origin) \
 			+ (g * sk.get_bone_global_rest(b).origin).distance_to(g * sk.get_bone_global_rest(c).origin)
+	# the body's turn rate, from its heading frame to frame
+	var yaw := atan2(g.basis.z.x, g.basis.z.z)
+	if _yaw_prev != INF and delta > 0.0:
+		_yaw_rate = lerpf(_yaw_rate, wrapf(yaw - _yaw_prev, -PI, PI) / delta, clampf(delta * 12.0, 0.0, 1.0))
+	_yaw_prev = yaw
 	var clip := {}
 	var stepping := false
 	for c in feet:
@@ -258,6 +293,12 @@ func _pinned(sk: Skeleton3D, feet: Dictionary, delta: float) -> Dictionary:
 		if t >= 0.0:
 			t = minf(t + delta / STEP_T, 1.0)
 			var e := t * t * (3.0 - 2.0 * t)
+			# aimed where the clip's foot will be when it lands: turned on about the body
+			var ahead := clampf(_yaw_rate * (1.0 - t) * STEP_T, -0.6, 0.6)
+			if absf(ahead) > 0.001:
+				var piv := g.origin
+				var r := Basis(Vector3.UP, ahead)
+				to = Transform3D(r * to.basis, piv + r * (to.origin - piv))
 			cur = (p["from"] as Transform3D).interpolate_with(to, e)
 			cur.origin.y = to.origin.y + sin(t * PI) * STEP_LIFT * _leg
 			if t >= 1.0:

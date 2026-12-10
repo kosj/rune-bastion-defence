@@ -26,7 +26,12 @@ const RUN_SPEED := 2.2
 # 1.15 while the goblin moved 2.6 m/s, three times its stride: the feet skated along the path.
 const RUN_ANIM := RUN_SPEED / 1.4 * 1.7
 const CORNER := 7.0         # 1/s: a goblin follows its path a little behind, round the corners
-const TURN_MAX := 3.2       # rad/s: the fastest a defender turns (his feet step round: IdleLife.step_turns)
+# A defender turns on a damped spring toward where he wants to face (_steer): it starts gently and
+# settles softly, capped at TURN_MAX. The head and chest lead (IdleLife.turn_lead) and the feet
+# step round under him (IdleLife.step_turns). Turned straight at the goblin at up to 180 deg/s,
+# he swung round in a quarter of a second, head, shoulders, hips and sword as one block.
+const TURN_W := 4.5
+const TURN_MAX := 2.0       # rad/s
 # (the blows land at CharacterModel.attack_impact(), as in battle)
 # How an exchange flows. Every attack clip stands still in its first pose for 0.43 s before it
 # moves: played from the start, each blow began with a frozen stance (the goblin froze where it
@@ -136,6 +141,7 @@ func _process(delta: float) -> void:
 	if _next <= 0.0 and _raid.is_empty() and shown:
 		_start_raid()
 	_run_raid(delta)
+	_steer(delta)
 	_fire(delta)
 	_move_shots(delta)
 	for u in _unit_t.keys():
@@ -287,7 +293,7 @@ func _run_raid(delta: float) -> void:
 				if float(r["home_t"]) >= 0.0:
 					r["home_t"] = float(r["home_t"]) - delta
 					if float(r["home_t"]) < 0.0:
-						_turn(dm, float(dm.get_meta("yaw0")), -1.0)
+						dm.set_meta("want_yaw", float(dm.get_meta("yaw0")))
 						if dm.current != "idle":
 							dm.play("idle", 1.0, 0.3)
 				if m.visible or float(r["home_t"]) >= 0.0:
@@ -305,13 +311,24 @@ func _run_raid(delta: float) -> void:
 		_raid.clear()
 		_next = randf_range(RAID_GAP.x, RAID_GAP.y)
 
-## Turns a defender toward a point, smoothly (he keeps his eyes on the goblin as it comes).
-func _track(dm: Node3D, at: Vector3, delta: float) -> void:
-	var want := _face(dm, at)
-	var y := dm.global_rotation.y
-	var diff := wrapf(want - y, -PI, PI)
-	var step := clampf(diff * clampf(delta * 6.0, 0.0, 1.0), -TURN_MAX * delta, TURN_MAX * delta)
-	dm.global_rotation = Vector3(0, y + step, 0)
+## A defender wants to face a point (he keeps his eyes on the goblin as it comes); _steer turns him.
+func _track(dm: Node3D, at: Vector3, _delta: float) -> void:
+	dm.set_meta("want_yaw", _face(dm, at))
+
+## Turns the defenders toward where they want to face (see TURN_W).
+func _steer(delta: float) -> void:
+	var dt := minf(delta, 0.05)
+	for dm in defenders:
+		if not is_instance_valid(dm) or not dm.has_meta("want_yaw"):
+			continue
+		var y := dm.global_rotation.y
+		var diff := wrapf(float(dm.get_meta("want_yaw")) - y, -PI, PI)
+		var v := float(dm.get_meta("yaw_v", 0.0))
+		v = clampf(v + (TURN_W * TURN_W * diff - 2.0 * TURN_W * v) * dt, -TURN_MAX, TURN_MAX)
+		dm.set_meta("yaw_v", v)
+		dm.global_rotation = Vector3(0, y + v * dt, 0)
+		if dm.life:
+			dm.life.turn_lead = diff - v * dt
 
 ## The fighters' places: the springs (see GOB_W), and the defender's cut played out back into his
 ## stance. (Only x and z: a fallen goblin sinks on its own.)
