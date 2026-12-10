@@ -21,13 +21,18 @@ const FIGHTS := {
 	3: [Vector3(1.0, 0, 0.6), Vector3(2.0, 0, -1.3)],
 	1: [Vector3(0.8, 0, 0.7), Vector3(2.0, 0, -1.3)],
 }
-const RUN_SPEED := 2.6
+const RUN_SPEED := 2.2
+# The run clip's stride for that speed (the battle's rule: speed / model scale x 1.7). It played at
+# 1.15 while the goblin moved 2.6 m/s, three times its stride: the feet skated along the path.
+const RUN_ANIM := RUN_SPEED / 1.4 * 1.7
+const CORNER := 7.0         # 1/s: a goblin follows its path a little behind, round the corners
+const TURN_MAX := 3.2       # rad/s: the fastest a defender turns (his feet step round: IdleLife.step_turns)
 # (the blows land at CharacterModel.attack_impact(), as in battle)
 # How an exchange flows. Every attack clip stands still in its first pose for 0.43 s before it
 # moves: played from the start, each blow began with a frozen stance (the goblin froze where it
 # stopped running, the defender froze before every cut). Swings start just short of the motion.
 const LEAD := 0.06          # seconds of the held start kept, for the blend to ease out of
-const ARRIVE := 0.7         # metres short of its spot where a goblin's swing starts (it closes in mid-swing)
+const ARRIVE := 0.45        # metres short of its spot where a goblin's swing starts (it closes in mid-swing)
 const SWING_SPEED := 1.4    # the goblin's blow
 const CUT_SPEED := 1.7      # the defender's
 const REEL_SPEED := 1.5
@@ -139,7 +144,7 @@ func _process(delta: float) -> void:
 			_unit_t.erase(u)
 			if is_instance_valid(u):
 				(u as CharacterModel).play("idle", 1.0, 0.25)
-				_turn(u, float(u.get_meta("yaw0", 0.0)))
+				_turn(u, float(u.get_meta("yaw0", 0.0)), 0.5)
 	if _cheer_t >= 0.0:
 		_cheer_t -= delta
 		if _cheer_t < 0.0:
@@ -178,7 +183,7 @@ func _start_raid() -> void:
 		var spot := post + (f[0] as Vector3)
 		var path: Array = [START + Vector3(0, 0, randf_range(-0.8, 0.8)), WAY + Vector3(0, 0, randf_range(-0.4, 0.4)), spot + (f[1] as Vector3), spot]
 		var r := {
-			"m": gob[i], "def": dm, "hero": di == 0, "path": path, "d": 0.0,
+			"m": gob[i], "def": dm, "hero": di == 0, "path": path, "d": 0.0, "vel": Vector3.ZERO,
 			"state": "wait", "wait": 0.2 + i * randf_range(1.1, 1.5),
 			"hp": 3 if di == 0 else 2, "ft": 0.0, "beat": "", "bt": 0.0,
 			"dead_t": -1.0, "home_t": -1.0, "spot": spot, "post": post,
@@ -230,27 +235,37 @@ func _run_raid(delta: float) -> void:
 					r["state"] = "run"
 					m.visible = true
 					m.position.y = 0.0
-					m.play("run", 1.15, 0.0, true)
+					m.play("run", RUN_ANIM, 0.0, true)
 					var p0: Array = _along(r["path"], 0.0)
 					m.global_position = p0[0]
+					m.rotation.y = atan2((p0[1] as Vector3).x, (p0[1] as Vector3).z)
 			"run":
 				settled = false
 				r["d"] = float(r["d"]) + RUN_SPEED * delta
 				var L := _path_len(r["path"])
 				var at: Array = _along(r["path"], minf(float(r["d"]), L))
-				m.global_position = at[0]
-				m.rotation.y = atan2((at[1] as Vector3).x, (at[1] as Vector3).z)
+				# it chases its point on the path a little behind and faces the way it moves: round
+				# the corners, where it used to snap to the new heading in one frame
+				var was := m.global_position
+				var to: Vector3 = at[0]
+				var now := was.lerp(to, 1.0 - exp(-CORNER * delta))
+				m.global_position = now
+				if delta > 0.0:
+					r["vel"] = (now - was) / delta
+				var vel: Vector3 = r["vel"]
+				if vel.length_squared() > 0.04:
+					m.rotation.y = lerp_angle(m.rotation.y, atan2(vel.x, vel.z), clampf(delta * 12.0, 0.0, 1.0))
 				# the defender sees it coming and turns to meet it: once it is close (from further off
 				# he stood side-on, staring for seconds at a goblin still off the screen)
 				if m.global_position.distance_to(dm.global_position) < 3.5:
 					_track(dm, m.global_position, delta)
-				if float(r["d"]) >= L - ARRIVE:
+				if float(r["d"]) >= L - ARRIVE and m.global_position.distance_to(r["spot"]) <= ARRIVE + 0.35:
 					# into the fight without stopping: the swing starts in stride and the spring
 					# carries it the last steps, slowing (no stop-then-swing)
 					r["state"] = "fight"
 					r["ft"] = 0.0
 					r["x"] = m.global_position - (r["spot"] as Vector3)
-					r["v"] = (at[1] as Vector3) * RUN_SPEED
+					r["v"] = r["vel"]
 					_beat(r, "swing", 0.22)
 			"fight":
 				settled = false
@@ -262,7 +277,8 @@ func _run_raid(delta: float) -> void:
 				_settle(r, delta)
 				# fallen: lie still a moment, then sink into the ground
 				r["dead_t"] = float(r["dead_t"]) + delta
-				var t := float(r["dead_t"]) - m.anim_length("death") - 0.6
+				# (from the end of the clip it fell with)
+				var t := float(r["dead_t"]) - float(r.get("death_len", 1.8)) - 0.6
 				if t > 0.0:
 					m.position.y = -t * 1.6
 					if t > 0.9:
@@ -271,7 +287,7 @@ func _run_raid(delta: float) -> void:
 				if float(r["home_t"]) >= 0.0:
 					r["home_t"] = float(r["home_t"]) - delta
 					if float(r["home_t"]) < 0.0:
-						_turn(dm, float(dm.get_meta("yaw0")), 0.45)
+						_turn(dm, float(dm.get_meta("yaw0")), -1.0)
 						if dm.current != "idle":
 							dm.play("idle", 1.0, 0.3)
 				if m.visible or float(r["home_t"]) >= 0.0:
@@ -293,7 +309,9 @@ func _run_raid(delta: float) -> void:
 func _track(dm: Node3D, at: Vector3, delta: float) -> void:
 	var want := _face(dm, at)
 	var y := dm.global_rotation.y
-	dm.global_rotation = Vector3(0, lerp_angle(y, want, clampf(delta * 5.0, 0.0, 1.0)), 0)
+	var diff := wrapf(want - y, -PI, PI)
+	var step := clampf(diff * clampf(delta * 6.0, 0.0, 1.0), -TURN_MAX * delta, TURN_MAX * delta)
+	dm.global_rotation = Vector3(0, y + step, 0)
 
 ## The fighters' places: the springs (see GOB_W), and the defender's cut played out back into his
 ## stance. (Only x and z: a fallen goblin sinks on its own.)
@@ -418,7 +436,11 @@ func _die(r: Dictionary) -> void:
 	r["state"] = "dead"
 	r["dead_t"] = 0.0
 	r["home_t"] = 1.1
-	m.play("death2" if m.has("death2") and randf() < 0.5 else "death", 1.0, 0.1, true)
+	# (only "death": the goblin's death2 ends half risen, and held on its last frame the fallen
+	# goblin stood back up in front of the cheering hero)
+	var clip := "death"
+	m.play(clip, 1.0, 0.1, true)
+	r["death_len"] = m.anim_length(clip)
 	fx.dust(m.global_position, 0.6)
 
 func _do_cheer() -> void:
@@ -474,15 +496,26 @@ func _aim(r: Dictionary) -> Vector3:
 func _unit_attack(u: CharacterModel, at: Vector3) -> void:
 	if not u.has_meta("yaw0"):
 		u.set_meta("yaw0", u.global_rotation.y)
-	_turn(u, _face(u, at))
+	_turn(u, _face(u, at), 0.3)
 	if u.has("attack"):
 		u.play("attack", 1.3, 0.05, true)
 		_unit_t[u] = u.anim_length("attack") / 1.3 + 0.5
 
-func _turn(u: Node3D, yaw: float, dur := 0.14) -> void:
+## Turns to a heading, eased. dur < 0: by the angle, at a walking turn (a defender going back to
+## his post); the tower crews turn quicker, but not in one snap.
+func _turn(u: Node3D, yaw: float, dur := -1.0) -> void:
 	var from := u.global_rotation.y
+	var d := wrapf(yaw - from, -PI, PI)
+	if dur < 0.0:
+		dur = maxf(0.35, absf(d) / (TURN_MAX * 0.6))
+	if u.has_meta("turn_tw"):
+		var old: Tween = u.get_meta("turn_tw")
+		if old and old.is_valid():
+			old.kill()
 	var tw := u.create_tween()
-	tw.tween_method(func(y: float): u.global_rotation = Vector3(0, y, 0), from, from + wrapf(yaw - from, -PI, PI), dur)
+	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(func(y: float): u.global_rotation = Vector3(0, y, 0), from, from + d, dur)
+	u.set_meta("turn_tw", tw)
 
 func _shoot(kind: String, from: Vector3, r: Dictionary) -> void:
 	var to := _aim(r)

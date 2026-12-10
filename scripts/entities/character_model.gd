@@ -56,6 +56,7 @@ var life: IdleLife
 func setup(p_model: String, p_scale: float, tint := Color.WHITE, weapon := "") -> CharacterModel:
 	model_name = p_model
 	var life_amount := life.amount if is_instance_valid(life) else -1.0
+	var life_steps := life.step_turns if is_instance_valid(life) else false
 	life = null  # it belongs to the previous skeleton
 	_wrist = 0.0
 	_blade = []
@@ -85,6 +86,7 @@ func setup(p_model: String, p_scale: float, tint := Color.WHITE, weapon := "") -
 	if anim:
 		_prepare_anims(p_model)
 		anim.playback_default_blend_time = 0.15
+		anim.animation_finished.connect(_hold_last)
 		# off-screen units skip skeletal animation (mixer, skeleton pose and skin upload are a large
 		# share of each frame); they carry on from the same pose as soon as they are seen again
 		var k := maxf(p_scale, 0.5)
@@ -110,6 +112,8 @@ func setup(p_model: String, p_scale: float, tint := Color.WHITE, weapon := "") -
 		add_idle_life(life_amount)
 	elif not _blade.is_empty():
 		add_idle_life(0.0)  # only the resting sword
+	if life:
+		life.step_turns = life_steps
 	_blob_size = clampf(p_scale * 0.55, 0.7, 3.0)
 	add_to_group("unit_shadow")
 	refresh_shadow()
@@ -179,9 +183,45 @@ func _prepare_anims(key: String) -> void:
 			a.loop_mode = Animation.LOOP_NONE
 		if n == "attack" and _hold(a) > MAX_HOLD:
 			_shift_motion(a, _hold(a) - STD_HOLD)
+		if (n == "death" or n == "death2") and not _trimmed.has(a):
+			_trimmed[a] = true
+			_trim_fall(a)
 		var fix: float = YAW_FIX.get(key, {}).get(n, 0.0)
 		if fix != 0.0:
 			_turn_clip(a, deg_to_rad(fix))
+
+static var _trimmed := {}
+
+## The VARCO death clips come back up at the end: the body lies flat, then in the last 0.2-0.3 s
+## rises toward the first (standing) pose, the clip looped back for export. Held on its last
+## frame, a fallen goblin stood up again over its own body, arms out. The clip is cut at the
+## last moment the body is down (the root's height back within a sixth of its fall from the
+## lowest); a clip that does not fall (fliers drop by a tween) is left as it is.
+static func _trim_fall(a: Animation) -> void:
+	var tr := -1
+	for want in [":Root", ":Hips"]:
+		for t in a.get_track_count():
+			if a.track_get_type(t) == Animation.TYPE_POSITION_3D and str(a.track_get_path(t)).ends_with(want):
+				tr = t
+				break
+		if tr >= 0:
+			break
+	if tr < 0 or a.track_get_key_count(tr) < 3:
+		return
+	var kc := a.track_get_key_count(tr)
+	var y0: float = (a.track_get_key_value(tr, 0) as Vector3).y
+	var ymin := INF
+	for k in kc:
+		ymin = minf(ymin, (a.track_get_key_value(tr, k) as Vector3).y)
+	if y0 - ymin < 0.08:
+		return
+	var down := ymin + (y0 - ymin) / 6.0
+	for k in range(kc - 1, -1, -1):
+		if (a.track_get_key_value(tr, k) as Vector3).y <= down:
+			var end := a.track_get_key_time(tr, k)
+			if end < a.length - 0.02 and end > a.length * 0.4:
+				a.length = end
+			return
 
 ## Turns a clip about the vertical: the root's travel (Root position) and the body (the top rotated
 ## bone: Root if the clip rotates it, else Hips, whose parent Root stays unrotated in these rigs).
@@ -387,6 +427,25 @@ func play(n: String, speed := 1.0, blend := -1.0, restart := false) -> void:
 	anim.play(n, blend)
 	if restart:
 		anim.seek(0.0, true)
+
+## A clip that plays once stays on its last frame. Left to run out, the player stops and the
+## skeleton falls back to its rest pose: a fallen goblin stood up again, arms out, as it sank (in
+## battle too), and a swing that ended before the next clip snapped through that pose. Put back
+## (paused at the end, so is_playing() is still false) before the frame is drawn.
+func _hold_last(n: StringName) -> void:
+	# (deferred: the player clears its clip after this signal; still before the frame is drawn)
+	_hold_last_now.call_deferred(n)
+
+func _hold_last_now(n: StringName) -> void:
+	if anim == null or String(n) in LOOPING or not anim.has_animation(n):
+		return
+	if anim.is_playing() or String(n) != current:
+		return  # something else has started since
+	var sp := anim.speed_scale
+	anim.play(n, 0.0)
+	anim.seek(anim.get_animation(n).length, true)
+	anim.pause()
+	anim.speed_scale = sp
 
 func anim_length(n: String) -> float:
 	if anim and anim.has_animation(n):

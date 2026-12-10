@@ -31,6 +31,19 @@ var blade_in_hand := Vector3.ZERO
 var blade_bone := "RightHand"
 var _ww := -1.0
 var _ww_rate := 7.0   # 1 / the clip's blend time (set_idle): the wrist turns with the blend
+## Feet that keep their place on the ground while the body turns (the title's defenders): each
+## foot holds its spot and heading until it has fallen too far behind where the clip puts it,
+## then steps there, one foot at a time. (Turned as a whole, a standing figure swivelled on its
+## soles: the feet skated round under it.)
+var step_turns := false
+const STEP_T := 0.26          # seconds a step takes
+const STEP_LIFT := 0.08       # of the leg's length
+const STEP_YAW := 0.33        # radians a planted foot may be turned from the clip's before it steps
+const STEP_DIST := 0.14       # of the leg's length
+const STEP_TIDY := 0.6        # standing still this long, the feet tidy up smaller differences
+var _pins := {}               # foot bone -> {"at": world transform, "from": ..., "t": 0..1 or -1}
+var _still := 0.0
+var _leg := 0.0
 
 var _w := 0.0
 var _t := 0.0
@@ -84,6 +97,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		if hb >= 0:
 			var hy := sk.get_bone_global_pose(hb).basis.y.normalized()  # along the forearm
 			_rot(sk, blade_bone, hy, deg_to_rad(wrist_twist) * _ww)
+	if not want:
+		_pins.clear()
 	if _w <= 0.0:
 		_aim_blade(sk)
 		if _ww <= 0.0:
@@ -108,6 +123,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	# sank the other, its twist and the breath swung both feet, and the resting knee drew its foot
 	# back and up: on the ground the hero seemed to float a few centimetres above his soles
 	var feet := _feet(sk)
+	if step_turns and want:
+		feet = _pinned(sk, feet, delta)
 	# pelvis tilts over the standing leg and moves across onto it, a little lower while the other
 	# knee gives
 	_rot(sk, "Hips", Vector3.BACK, 3.4 * s * d)
@@ -194,6 +211,63 @@ func _feet(sk: Skeleton3D) -> Dictionary:
 		var f := _bone(leg[2])
 		if f >= 0 and _bone(leg[0]) >= 0 and _bone(leg[1]) >= 0:
 			out[f] = sk.get_bone_global_pose(f)
+	return out
+
+## The feet of step_turns, in the skeleton's space for _plant.
+func _pinned(sk: Skeleton3D, feet: Dictionary, delta: float) -> Dictionary:
+	var g := sk.global_transform
+	if _leg <= 0.0:
+		var a := _bone(LEGS[0][0])
+		var b := _bone(LEGS[0][1])
+		var c := _bone(LEGS[0][2])
+		_leg = (g * sk.get_bone_global_rest(a).origin).distance_to(g * sk.get_bone_global_rest(b).origin) \
+			+ (g * sk.get_bone_global_rest(b).origin).distance_to(g * sk.get_bone_global_rest(c).origin)
+	var clip := {}
+	var stepping := false
+	for c in feet:
+		clip[c] = g * (feet[c] as Transform3D)
+		if not _pins.has(c):
+			_pins[c] = {"at": clip[c], "from": clip[c], "t": -1.0}
+		if float(_pins[c]["t"]) >= 0.0:
+			stepping = true
+	# the foot furthest behind steps first; small differences only once the body has stopped
+	if not stepping:
+		var worst := -1
+		var worst_e := 0.0
+		for c in feet:
+			var at: Transform3D = _pins[c]["at"]
+			var to: Transform3D = clip[c]
+			var turn := at.basis.get_rotation_quaternion().angle_to(to.basis.get_rotation_quaternion())
+			var off := Vector2(at.origin.x - to.origin.x, at.origin.z - to.origin.z).length() / _leg
+			var e := maxf(turn / STEP_YAW, off / STEP_DIST)
+			if e > worst_e:
+				worst_e = e
+				worst = c
+		_still = _still + delta if worst_e < 0.25 else 0.0
+		if worst >= 0 and (worst_e >= 1.0 or (_still > STEP_TIDY and worst_e > 0.12)):
+			_pins[worst]["from"] = _pins[worst]["at"]
+			_pins[worst]["t"] = 0.0
+			_still = 0.0
+	var gi := g.affine_inverse()
+	var out := {}
+	for c in feet:
+		var p: Dictionary = _pins[c]
+		var to: Transform3D = clip[c]
+		var cur: Transform3D
+		var t := float(p["t"])
+		if t >= 0.0:
+			t = minf(t + delta / STEP_T, 1.0)
+			var e := t * t * (3.0 - 2.0 * t)
+			cur = (p["from"] as Transform3D).interpolate_with(to, e)
+			cur.origin.y = to.origin.y + sin(t * PI) * STEP_LIFT * _leg
+			if t >= 1.0:
+				p["at"] = to
+				t = -1.0
+			p["t"] = t
+		else:
+			cur = p["at"]
+			cur.origin.y = to.origin.y  # (the height is the clip's: the ground)
+		out[c] = gi * cur
 	return out
 
 func _shift_hips(sk: Skeleton3D, by: Vector3) -> void:

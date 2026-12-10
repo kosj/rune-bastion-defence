@@ -381,6 +381,7 @@ func _build_world() -> void:
 	_hero.rotation_degrees.y = 15
 	_hero.play("idle")
 	_hero.add_idle_life()  # fades in from the still pose, so the backdrop picture still matches
+	_hero.life.step_turns = true  # (he turns to meet the goblins: his feet step round)
 	_life.defenders.append(_hero)
 	if not await _step(): return
 	for i in 3:
@@ -390,6 +391,11 @@ func _build_world() -> void:
 		fm.position = Vector3(-0.2 + i * 2.2, 0, 3.4 - absf(i - 1) * 0.5)
 		fm.rotation_degrees.y = 10
 		fm.play("idle", randf_range(0.8, 1.1))
+		# breathing and a shift of weight (they stood like statues), and feet that step round
+		# as they turn
+		fm.add_idle_life(0.7)
+		if fm.life:
+			fm.life.step_turns = true
 		_life.defenders.append(fm)
 	# the raiding goblins (hidden until a raid; TitleLife runs them)
 	for i in 3:
