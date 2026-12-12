@@ -50,7 +50,7 @@ const DATA := {
 		"world": [
 			"assets/characters/lich*", "assets/characters/sera*", "assets/characters/ranger*",
 			"assets/characters/ogre*", "assets/characters/skeleton*", "assets/characters/gargoyle*",
-			"assets/characters/sapper*", "assets/characters/shade*", "assets/models/w_shield*", "assets/models/w_bow*",
+			"assets/characters/sapper*", "assets/characters/shade*", "assets/models/w_shield*",
 			"assets/audio/music/battle_dark.*", "assets/audio/music/battle_river.*",
 			"assets/audio/music/battle_night.*", "assets/audio/music/boss.*"
 		]

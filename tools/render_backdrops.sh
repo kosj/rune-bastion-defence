@@ -13,6 +13,9 @@ OUT=assets/ui/backdrop
 mkdir -p "$OUT"
 for hero in kael:hero sera:sera ren:ranger; do
   id=${hero%%:*}; model=${hero##*:}
+  # (a render that fails must stop the script, not leave the previous run's picture to be copied:
+  # Kael's picture was once rebuilt from a week-old render that way)
+  rm -f /tmp/rb_backdrop_$model.png
   timeout 300 $GODOT --path . --rendering-driver opengl3 --resolution "$SIZE" res://scenes/test_runner.tscn -- \
     mode=menu hq=1 hero=$id backdrop=/tmp/rb_backdrop_$model.png 2>&1 | grep -E "BACKDROP|ERROR" || true
   python3 - "$model" "$OUT" <<'EOF'

@@ -318,7 +318,7 @@ func _build_world() -> void:
 			for k in 2:
 				var u := CharacterModel.new()
 				t.add_child(u)
-				u.setup("archer_unit", 1.3)
+				u.setup("archer_unit", 1.3, Color.WHITE, "w_bow")
 				u.position = Vector3(-0.45 + 0.9 * k, ModelMeta.top(sp[0]), 0.15)
 				u.play("idle", randf_range(0.9, 1.1))
 		elif (sp[0] as String).begins_with("mage"):
@@ -598,9 +598,10 @@ func _build_title(first := false) -> void:
 		b.icon = Assets.tex(it[1])
 		var fn: Callable = it[2]
 		b.pressed.connect(func(): fn.call())
-		if it[0] == "영웅" and DB.unspent_talents() > 0:
-			# unspent talent points: the same badge the map dock uses for unspent stars
-			UI.corner_badge(b, str(DB.unspent_talents()), 28, 15)
+		if it[0] == "영웅":
+			# unspent talent points: the same badge the map dock uses for unspent stars (kept
+			# current: points are spent in a dialog over this screen)
+			UI.keep_count(UI.corner_badge(b, str(DB.unspent_talents()), 28, 15), func(): return DB.unspent_talents())
 		btns.append(b)
 	vb.add_child(UI.action_row(btns))
 	ButtonGlint.add(play, 1.6 if first else 2.5)
@@ -1005,7 +1006,21 @@ func _open_talents(id: String) -> void:
 	var back := UI.button("영웅 목록", 19, false, Vector2(0, 52), "secondary")
 	back.icon = Assets.tex("ic_hero")
 	back.pressed.connect(func(): _swap(shade, _open_heroes))
-	vb.add_child(UI.action_row([rs, back]))
+	var row: Array = [rs, back]
+	# Nothing left to spend here but another hero has points: a way to them, with that hero's face
+	# and points. (The title's hero badge counts every hero's points; opened on the hero in play,
+	# this sheet showed nothing to raise.)
+	if DB.talent_points(id) <= 0:
+		for oid in DB.HEROES:
+			if oid != id and Game.hero_unlocked(oid) and DB.talent_points(oid) > 0:
+				var ob := UI.button("재능", 19, false, Vector2(0, 52), "special")
+				ob.icon = Assets.tex(DB.HEROES[oid]["portrait"])
+				UI.corner_badge(ob, str(DB.talent_points(oid)), 26, 14, Vector2(-20, -10))
+				var to: String = oid
+				ob.pressed.connect(func(): _swap(shade, func(): _open_talents(to)))
+				row.append(ob)
+				break
+	vb.add_child(UI.action_row(row))
 
 # ---------------------------------------------------------------- bestiary
 

@@ -90,7 +90,7 @@ python3 "$H/hand_pose.py" $C/sera.glb $C/sera.glb | grep WROTE
 python3 "$H/hand_pose.py" $C/ranger.glb $C/ranger.glb --left grip --right relaxed | grep WROTE
 python3 "$H/hand_pose.py" $C/shade.glb $C/shade.glb --left relaxed --right grip | grep WROTE
 # tower archers and mages too (the footman's hands already close on his sword and shield)
-python3 "$H/hand_pose.py" $C/archer_unit.glb $C/archer_unit.glb | grep WROTE
+python3 "$H/hand_pose.py" $C/archer_unit.glb $C/archer_unit.glb --left grip --right relaxed | grep WROTE
 python3 "$H/hand_pose.py" $C/mage_unit.glb $C/mage_unit.glb | grep WROTE
 # the footman's sword grip (and the shield hand's grip) ran on through the fist as a second blade:
 # cut back to a pommel stub - trim_spike.py

@@ -316,17 +316,19 @@ func _build_chrome() -> void:
 		var l := UI.label(it[1], 13 if side else 16, UI.TEXT, 4 if side else 5, "ui_black")
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(l)
-		var n := 0
+		var count := Callable()
 		if it[0] == "ic_upgrade":
-			n = Game.available_stars()
+			count = func(): return Game.available_stars()
 		elif it[0] == "ic_hero":
-			n = DB.unspent_talents()
-		elif it[0] == "ic_daily" and Game.daily_unlocked() and not Game.daily_done_today():
-			n = 1
-		if n > 0:
-			var bd := UI.badge(str(n) if it[0] != "ic_daily" else "!", 22 if side else 26, 12 if side else 14)
+			count = func(): return DB.unspent_talents()
+		elif it[0] == "ic_daily":
+			count = func(): return 1 if Game.daily_unlocked() and not Game.daily_done_today() else 0
+		if count.is_valid():
+			# (kept current: stars and talent points are spent in dialogs over the map)
+			var bd := UI.badge("", 22 if side else 26, 12 if side else 14)
 			bd.position = Vector2(bsz - 18, -4)
 			b.add_child(bd)
+			UI.keep_count(bd, count, "!" if it[0] == "ic_daily" else "")
 		dock.add_child(col)
 	_chrome_root.add_child(dock)
 	_dock = dock

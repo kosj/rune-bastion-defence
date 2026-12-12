@@ -251,11 +251,15 @@ static func unspent_talents() -> int:
 			n += talent_points(id)
 	return n
 
+## Points the hero can still spend: rank points not yet used, but no more than the steps left to
+## buy. (Ranks go on past the last talent step: a hero with every talent at its top kept "points"
+## that could buy nothing, and the title's hero button showed a badge for them.)
 static func talent_points(id: String) -> int:
 	var used := 0
 	for t in HERO_TALENTS:
 		used += talent(id, t["id"])
-	return maxi(hero_rank(id) - 1 - used, 0)
+	var room := HERO_TALENTS.size() * TALENT_MAX - used
+	return clampi(hero_rank(id) - 1 - used, 0, maxi(room, 0))
 
 ## Talent multiplier for a hero (1.0 + per * level).
 static func talent_mult(id: String, t: String) -> float:

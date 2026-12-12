@@ -103,7 +103,7 @@ func _build_model(animate: bool) -> void:
 			for i in n:
 				var cm := CharacterModel.new()
 				model.add_child(cm)
-				cm.setup("archer_unit", 1.3)
+				cm.setup("archer_unit", 1.3, Color.WHITE, "w_bow")
 				var spread := 0.9 if n == 2 else 0.75
 				cm.position = Vector3(-spread * 0.5 * (n - 1) + spread * i, top - 0.02, 0.18 - absf(i - (n - 1) * 0.5) * 0.12)
 				cm.play("idle", randf_range(0.9, 1.1))

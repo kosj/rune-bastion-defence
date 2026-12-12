@@ -359,7 +359,8 @@ const GRIP_SLANT := deg_to_rad(40.0)
 ## space, as for GRIPS. The bow model (tools/pipeline/rebuild_assets.sh, w_bow) stands along +Y with
 ## the string on +X; its handle's middle is at BOW_HANDLE. BOW_SCALE makes it about 1.1 m next to a
 ## 1.85 m archer.
-const BOW_GRIPS := {"ranger": [Vector3(-0.0034, 0.0602, -0.0344), Vector3(1, 0, 0)]}
+const BOW_GRIPS := {"ranger": [Vector3(-0.0034, 0.0602, -0.0344), Vector3(1, 0, 0)],
+	"archer_unit": [Vector3(-0.0016, 0.0535, -0.0281), Vector3(1, 0, 0)]}
 const BOW_HANDLE := Vector3(-0.078, 0.0, 0.002)
 const BOW_SCALE := 0.95
 const BOW_REST := Vector3(0.25, -0.55, 0.8)

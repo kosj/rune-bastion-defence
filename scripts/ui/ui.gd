@@ -594,6 +594,25 @@ static func badge(text: String, sz := 34, font_size := 20) -> Control:
 	c.add_child(l)
 	return c
 
+## Keeps a count badge current: re-reads `count` a few times a second, shows the number, and hides
+## the badge at 0. (Badges were drawn once with the screen: after the player spent the last talent
+## point in a dialog over the title, the hero button kept its badge until the title was rebuilt.)
+static func keep_count(bd: Control, count: Callable, text := "") -> void:
+	var apply := func():
+		if not is_instance_valid(bd):
+			return
+		var n := int(count.call())
+		bd.visible = n > 0
+		var l := bd.get_node_or_null("Text") as Label
+		if l:
+			l.text = text if text != "" else str(n)
+	apply.call()
+	var tm := Timer.new()
+	tm.wait_time = 0.3
+	tm.autostart = true
+	tm.timeout.connect(apply)
+	bd.add_child(tm)
+
 ## A count badge on a button's top-right corner, sticking out past its edge. In a row the next
 ## button is drawn after this one and would cover the part that sticks out, so the button that
 ## carries the badge is drawn after its siblings: its draw index is raised, not its place in the

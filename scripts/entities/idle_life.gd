@@ -36,6 +36,7 @@ var _ww_rate := 7.0   # 1 / the clip's blend time (set_idle): the wrist turns wi
 ## then steps there, one foot at a time. (Turned as a whole, a standing figure swivelled on its
 ## soles: the feet skated round under it.)
 var step_turns := false
+const ARMS_IN := 14.0          # degrees the upper arms come in toward the body
 const STEP_T := 0.22          # seconds a step takes
 const STEP_LIFT := 0.08       # of the leg's length
 const STEP_YAW := 0.33        # radians a planted foot may be turned from the clip's before it steps
@@ -174,6 +175,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	_rot(sk, "RightArm", Vector3.BACK, -1.8 * s * d)
 	_rot(sk, "LeftForeArm", Vector3.RIGHT, (-16.0 - 2.0 * lift) * d)
 	_rot(sk, "RightForeArm", Vector3.RIGHT, (-12.0 - 2.0 * lift) * d)
+	# and in toward the body: the VARCO idle holds the arms 20-25 deg out from the sides, stiff as
+	# a mannequin's A-pose (the sword arm less, so the blade stays clear of the leg)
+	_rot(sk, "LeftArm", Vector3.BACK, -ARMS_IN * d)
+	_rot(sk, "RightArm", Vector3.BACK, ARMS_IN * 0.7 * d)
 	# the head keeps the eyes level through the breath and looks around
 	_rot(sk, "Neck", Vector3.UP, _look.x * 0.35 * k)
 	_rot(sk, "Neck", Vector3.RIGHT, _look.y * 0.4 * k)

@@ -69,7 +69,7 @@ func _run() -> void:
 				for k in 2:
 					var u := CharacterModel.new()
 					m.add_child(u)
-					u.setup("archer_unit", 1.3)
+					u.setup("archer_unit", 1.3, Color.WHITE, "w_bow")
 					u.position = Vector3(-0.45 + 0.9 * k, top, 0.15)
 					u.play("idle", 0.0001)
 			elif t == "mage":
