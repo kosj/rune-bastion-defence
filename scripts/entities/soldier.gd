@@ -53,6 +53,7 @@ func aim_point() -> Vector3:
 	return global_position + Vector3(0, height * 0.55, 0)
 
 func _process(delta: float) -> void:
+	_guard_tick(delta)
 	if not alive or delta <= 0.0 or celebrating:
 		return
 	_react_t -= delta
@@ -206,10 +207,34 @@ func _face(dir: Vector3, delta: float) -> void:
 	_yaw = lerp_angle(_yaw, atan2(dir.x, dir.z), clampf(delta * 12.0, 0.0, 1.0))
 	model.rotation.y = _yaw
 
+## Aldric's dawn shield (Hero "aegis"): a share of every blow turned aside while it lasts.
+var guard_t := 0.0
+var guard_k := 0.0
+var _guard_ring: MeshInstance3D
+
+func guard(k: float, t: float) -> void:
+	if not alive:
+		return
+	guard_k = maxf(guard_k if guard_t > 0.0 else 0.0, k)
+	guard_t = maxf(guard_t, t)
+	if _guard_ring == null and LevelMain.I:
+		_guard_ring = LevelMain.I.fx.ground_ring(self, 0.75, Color(1.0, 0.85, 0.45, 0.85))
+
+func _guard_tick(delta: float) -> void:
+	if guard_t <= 0.0:
+		return
+	guard_t -= delta
+	if guard_t <= 0.0 or not alive:
+		guard_t = 0.0
+		guard_k = 0.0
+		if is_instance_valid(_guard_ring):
+			_guard_ring.queue_free()
+		_guard_ring = null
+
 func take_damage(a: float) -> void:
 	if not alive:
 		return
-	var taken := a * (1.0 - armor)
+	var taken := a * (1.0 - armor) * (1.0 - guard_k if guard_t > 0.0 else 1.0)
 	hp -= taken
 	model.hit_flash()
 	if hp <= 0.0:

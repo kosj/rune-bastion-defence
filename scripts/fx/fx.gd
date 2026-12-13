@@ -6,9 +6,14 @@ extends Node3D
 var hq := true
 ## Particle sizes as written (scale_amount). In this engine version a particle billboard drops the
 ## particle's scale unless the material keeps it, so without this every sprite draws as a 1 m
-## quad. The battle's effects were tuned by eye at that size and leave it off; the title diorama,
-## seen from a few metres, turns it on.
+## quad and its scale curve (pop, shrink, puff) does nothing. The title diorama turns it on with
+## sizes as written; the battle turns it on with size_floor 1.0 (LevelMain).
 var keep_scale := false
+## With keep_scale in battle: a burst whose particles are on average smaller than this (m) is scaled
+## up to it, so sparks stay readable from the battle camera (16-40 m away) while their scale curves
+## (pop, shrink, puff) and the bigger effects' written sizes now show. 0 = sizes as written (title).
+var size_floor := 0.0
+const AMBIENT_FLOOR := 0.45
 var _meshes := {}
 var _frost_mat: StandardMaterial3D
 var _ring_mesh: QuadMesh
@@ -71,6 +76,11 @@ func _grad(key: String, cols: Array) -> Gradient:
 	_grad_cache[key] = g
 	return g
 
+## Scale for a particle size range: up to size_floor on average (see size_floor), else 1.
+func _fit(a: float, b: float) -> float:
+	var m := (a + b) * 0.5
+	return size_floor / m if keep_scale and size_floor > 0.0 and m > 0.0 and m < size_floor else 1.0
+
 ## punchy scale curve: fast pop then shrink (impact in first quarter)
 func _curve(kind: String) -> Curve:
 	if _curve_cache.has(kind):
@@ -93,6 +103,9 @@ func _burst(pos: Vector3, amount: int, life: float, mesh: Mesh, grad: Gradient, 
 		damp := 0.0, flip := false, explosiveness := 0.95) -> CPUParticles3D:
 	if not hq:
 		amount = maxi(int(amount * 0.6), 1)
+	var k := _fit(size_min, size_max)
+	size_min *= k
+	size_max *= k
 	var p := CPUParticles3D.new()
 	p.fixed_fps = 30  # simulated at 30 Hz and interpolated: same look, half the CPU at 60 fps
 	p.one_shot = true
@@ -560,8 +573,9 @@ func trail(parent: Node3D, c: Color, size: float, smoky := false, head := Color(
 	p.initial_velocity_min = 0.0
 	p.initial_velocity_max = 0.3
 	p.gravity = Vector3(0, 0.6, 0)
-	p.scale_amount_min = size * 0.8
-	p.scale_amount_max = size * 1.2
+	var k := _fit(size * 0.8, size * 1.2)
+	p.scale_amount_min = size * 0.8 * k
+	p.scale_amount_max = size * 1.2 * k
 	p.scale_amount_curve = _curve("shrink")
 	if smoky:
 		p.color_ramp = _grad("tr_smoke", [Color(0.9, 0.9, 0.9, 0.55), Color(0.5, 0.5, 0.5, 0)])
@@ -685,6 +699,13 @@ func ambient(kind: String) -> CPUParticles3D:
 			p.scale_amount_max = 0.16
 			p.color_ramp = _grad("amb_emb", [Color(1, 0.6, 0.2, 0), Color(1, 0.55, 0.15, 1), Color(1, 0.3, 0.1, 0)])
 			p.position.y = 0.5
+	# weather and motes are a backdrop: in battle they keep under half the effects' floor
+	var fl := size_floor
+	size_floor *= AMBIENT_FLOOR
+	var k := _fit(p.scale_amount_min, p.scale_amount_max)
+	size_floor = fl
+	p.scale_amount_min *= k
+	p.scale_amount_max *= k
 	add_child(p)
 	p.emitting = true
 	return p

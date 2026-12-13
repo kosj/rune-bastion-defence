@@ -739,9 +739,18 @@ func _open_heroes() -> void:
 	# side by side when they fit; upright, one under the other (the sheet scrolls); a phone held
 	# sideways scrolls the row
 	var cw := floorf((w - 16.0 * (n_h - 1)) / n_h)
-	var box: BoxContainer
+	var box: Container
 	if cw >= 330.0:
 		box = HBoxContainer.new()
+		vb.add_child(box)
+	elif n_h > 3 and floorf((w - 16.0) / 2.0) >= 330.0:
+		# four heroes on a wide screen: two by two (four across were too narrow to read)
+		cw = floorf((w - 16.0) / 2.0)
+		var gc := GridContainer.new()
+		gc.columns = 2
+		gc.add_theme_constant_override("h_separation", 16)
+		gc.add_theme_constant_override("v_separation", 16)
+		box = gc
 		vb.add_child(box)
 	elif Game.tall:
 		cw = w
@@ -755,7 +764,8 @@ func _open_heroes() -> void:
 		sc.custom_minimum_size = Vector2(w, 0)
 		sc.add_child(box)
 		vb.add_child(sc)
-	box.add_theme_constant_override("separation", 16 if box is HBoxContainer else 12)
+	if box is BoxContainer:
+		box.add_theme_constant_override("separation", 16 if box is HBoxContainer else 12)
 	var rows: Array = []  # per card: its header and description, lined up across the cards below
 	for id in DB.HEROES:
 		var h: Dictionary = DB.HEROES[id]
@@ -880,7 +890,7 @@ func _open_heroes() -> void:
 		cv.add_child(push)
 		cv.add_child(ar)
 		box.add_child(p)
-	if box is HBoxContainer:
+	if box is HBoxContainer or box is GridContainer:
 		_line_up(rows)
 
 ## Side-by-side cards: once laid out, each row (header, description...) takes the height of its

@@ -158,6 +158,10 @@ func _ready() -> void:
 	# daily=1 mods=a,b: a daily challenge run with those twists (DB.DAILY_MODS)
 	Game.daily = args.get("daily", "0") == "1"
 	Game.daily_mods = Array((args.get("mods", "swift,no_hero") as String).split(",")) if Game.daily else []
+	# elite=1: the region's elite challenge (DB.ELITE_*; mods= overrides its twist)
+	Game.elite = args.get("elite", "0") == "1"
+	if Game.elite:
+		Game.daily_mods = Array((args.get("mods", DB.ELITE_MODS[int(args.get("level", "0")) % DB.ELITE_MODS.size()]) as String).split(","))
 	if args.get("alt_mastery", "0") == "1":
 		BEST_MASTERY = {"archer": "ranger", "barracks": "lancer", "mage": "frost", "artillery": "cluster"}
 	# star upgrades a player would plausibly own by this level (default: 3 stars per earlier level;
@@ -251,6 +255,9 @@ func _process(delta: float) -> void:
 	if args.has("fxprobe") and LevelMain.I and t >= 3.0 and not has_meta("fx_started"):
 		set_meta("fx_started", true)
 		_fx_probe()
+	if args.has("fxgallery") and LevelMain.I and t >= 3.0 and not has_meta("fg_started"):
+		set_meta("fg_started", true)
+		_fx_gallery()
 	if args.has("closetest") and LevelMain.I and t >= 3.0 and not has_meta("ct_started"):
 		set_meta("ct_started", true)
 		_close_test_level()
@@ -438,6 +445,15 @@ func _process(delta: float) -> void:
 				L2.cam_rig.focus(Vector3(cp.x, 0, cp.y), float(args.get("zoom", "14")))
 				L2.cam_rig._pos = L2.cam_rig.target
 				L2.get_tree().create_timer(0.3).timeout.connect(func(): L2.hero.cast_skill())
+			"flyby":
+				# n fliers (enemy=) on the road a little ahead of the hero's soldiers, the camera on them
+				var lpf: LanePath = L2.paths[int(args.get("path", "0")) % L2.paths.size()]
+				var atf := float(args.get("at", "14"))
+				for k in int(args.get("n", "6")):
+					L2.spawn_enemy_at(args.get("enemy", "bat"), lpf, clampf(atf - k * float(args.get("gap", "0.7")), 1.0, lpf.length - 1.0))
+				var cpf := lpf.sample(atf + float(args.get("lead", "3")))
+				L2.cam_rig.focus(Vector3(cpf.x, 0, cpf.y), float(args.get("zoom", "16")))
+				L2.cam_rig._pos = L2.cam_rig.target
 			"skill2show":
 				# the hero at battle level 3 casts the second skill into enemies a little up the road
 				L2.hero.add_xp(float(DB.HERO_XP[DB.SKILL2_LEVEL - 1]))
@@ -1136,7 +1152,7 @@ func _curve_report() -> void:
 	for k in DB.ENEMIES:
 		var d: Dictionary = DB.ENEMIES[k]
 		en[k] = {"hp": d["hp"], "gold": d["gold"], "armor": d["armor"], "mr": d["mr"], "speed": d["speed"], "lives": d["lives"], "boss": d.get("boss", false), "revive": d.has("revive"), "flying": d.get("flying", false),
-			"mech": ["slam", "warcry", "heal", "explode", "summon", "stealth", "aura", "ranged"].filter(func(m): return d.has(m))}
+			"mech": ["slam", "warcry", "heal", "explode", "summon", "stealth", "aura", "ranged", "bomber"].filter(func(m): return d.has(m))}
 	print("ENEMIES ", JSON.stringify(en))
 	var tw := {}
 	for k in DB.TOWERS:
@@ -1725,6 +1741,75 @@ func _fx_probe_frame_max(frames: int) -> float:
 		worst = maxf(worst, (now - last) / 1000.0)
 		last = now
 	return worst
+
+## fxgallery=<dir> [fxmodes=0,0.6] [zoom=18] [only=a,b] [fxt=0.1,0.3]: fires each battle effect at the view centre and
+## saves frames at fxt=0.05,0.2,0.45 s after it (<dir>/<name>_<i>.png), to compare effect sizes.
+func _fx_gallery() -> void:
+	var L: LevelMain = LevelMain.I
+	var fx: FX = L.fx
+	var c: Vector3 = L.cam_rig.target
+	L.cam_rig.focus(c, float(args.get("zoom", "18")))
+	await get_tree().create_timer(1.0).timeout
+	var p := Vector3(c.x, L.terrain.height_at(c.x, c.z) + 0.5, c.z)
+	var dummy := Node3D.new()
+	L.world.add_child(dummy)
+	dummy.global_position = p
+	var items := {
+		"hit_spark": func(): fx.hit_spark(p, Color(1, 0.8, 0.4)),
+		"magic_burst": func(): fx.magic_burst(p, Color(0.6, 0.4, 1.0)),
+		"heal": func(): fx.heal(p),
+		"burn_puff": func(): fx.burn_puff(p),
+		"dust": func(): fx.dust(p),
+		"smoke": func(): fx.smoke(p),
+		"muzzle_flash": func(): fx.muzzle_flash(p, Vector3.FORWARD),
+		"explosion": func(): fx.explosion(p),
+		"firework": func(): fx.firework(p + Vector3(0, 6, 0), Color(1, 0.8, 0.3)),
+		"fire_ring": func(): fx.fire_ring(p, 2.0),
+		"build_poof": func(): fx.build_poof(p),
+		"upgrade_beam": func(): fx.upgrade_beam(p),
+		"move_marker": func(): fx.move_marker(p),
+		"stun_stars": func(): fx.stun_stars(dummy),
+		"frost_nova": func(): fx.frost_nova(p, 2.5),
+		"charge": func(): fx.charge(p, Color(0.5, 0.8, 1.0)),
+		"lightning": func(): fx.lightning(p + Vector3(0, 4, 0), p, Color(0.6, 0.8, 1.0)),
+		"soul": func(): fx.soul(p),
+		"coin_burst": func(): fx.coin_burst(p),
+		"fire_patch": func(): fx.fire_patch(p, 1.5, 0.0),
+		"trail": func():
+			var n := Node3D.new()
+			L.world.add_child(n)
+			n.global_position = p + Vector3(-3, 1, 0)
+			var tr := fx.trail(n, Color(1, 0.6, 0.2), 0.35)
+			n.create_tween().tween_property(n, "global_position", p + Vector3(3, 1, 0), 0.5)
+			get_tree().create_timer(0.6).timeout.connect(func(): fx.detach_trail(tr)),
+	}
+	var only: Array = (args.get("only", "") as String).split(",", false)
+	var times: Array = (args.get("fxt", "0.05,0.2,0.45") as String).split(",")
+	var dir: String = args["fxgallery"]
+	DirAccess.make_dir_recursive_absolute(dir)
+	# fxmodes=0,0.6,1: 0 = particle scale dropped (1 m quads), else keep_scale with that size floor
+	var modes: Array = (args.get("fxmodes", "0,0.6") as String).split(",")
+	for k in items:
+		if only.size() > 0 and not k in only:
+			continue
+		for mi in modes.size():
+			fx.keep_scale = float(modes[mi]) > 0.0
+			fx.size_floor = float(modes[mi])
+			Engine.time_scale = 1.0
+			await get_tree().create_timer(1.6).timeout
+			# slow time so a slow software renderer still catches the effect at the asked moments
+			Engine.time_scale = 0.02
+			(items[k] as Callable).call()
+			var gt := 0.0
+			for i in times.size():
+				while gt < float(times[i]):
+					await get_tree().process_frame
+					gt += get_process_delta_time()
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/%s_%d_%d.png" % [dir, k, mi, i])
+	Engine.time_scale = 1.0
+	print("FXGALLERY done")
+	get_tree().quit()
 
 func _fx_probe() -> void:
 	var L: LevelMain = LevelMain.I

@@ -16,6 +16,7 @@ var heroic: Array = []
 var upgrades := {}
 var difficulty := 0  # 0 = normal, 1 = heroic (veteran), 2 = casual (easy)
 var challenge := false  # iron challenge run (3 lives, no spells), unlocked by 3 stars in a region
+var elite := false      # elite challenge run (DB.ELITE_*), unlocked by 3 stars in a region
 var daily := false      # today's challenge run (DB.daily_for)
 var daily_mods: Array = []
 var hero_id := "kael"
@@ -322,6 +323,7 @@ func start_level(idx: int) -> void:
 	endless = false
 	challenge = false
 	daily = false
+	elite = false
 	goto_scene("res://scenes/level.tscn")
 
 func start_challenge(idx: int) -> void:
@@ -329,7 +331,36 @@ func start_challenge(idx: int) -> void:
 	endless = false
 	challenge = true
 	daily = false
+	elite = false
 	goto_scene("res://scenes/level.tscn")
+
+func start_elite(idx: int) -> void:
+	current_level = idx
+	endless = false
+	challenge = false
+	daily = false
+	elite = true
+	daily_mods = [DB.ELITE_MODS[idx % DB.ELITE_MODS.size()]]
+	goto_scene("res://scenes/level.tscn")
+
+func elite_done(idx: int) -> bool:
+	return int(stats.get("elite_%d" % idx, 0)) > 0
+
+## An elite win: the first one in a region pays hero experience. Returns the reward (0 when the
+## region's badge was already there).
+func elite_won(idx: int, hid: String) -> int:
+	var first := not elite_done(idx)
+	stat("elite_%d" % idx, 1, "max")
+	var n := 0
+	for li in DB.LEVELS.size():
+		if elite_done(li):
+			n += 1
+	stat("elite_clears", n, "max")
+	if not first:
+		return 0
+	if hid != "":
+		add_hero_xp(hid, DB.ELITE_XP)
+	return DB.ELITE_XP
 
 func iron_done(idx: int) -> bool:
 	return int(stats.get("iron_%d" % idx, 0)) > 0
@@ -340,6 +371,7 @@ func start_endless(map_idx: int) -> void:
 	endless = true
 	challenge = false
 	daily = false
+	elite = false
 	goto_scene("res://scenes/level.tscn")
 
 func hero_unlocked(id: String) -> bool:
@@ -380,12 +412,14 @@ func start_daily() -> void:
 	current_level = int(dd["level"])
 	endless = false
 	challenge = false
+	elite = false
 	daily = true
 	daily_mods = dd["mods"]
 	goto_scene("res://scenes/level.tscn")
 
+## A twist of today's challenge or of an elite challenge (DB.DAILY_MODS).
 func daily_has(mod: String) -> bool:
-	return daily and mod in daily_mods
+	return (daily or elite) and mod in daily_mods
 
 ## A daily win: the first one each day pays out and extends the streak. Returns the reward
 ## (hero xp) or 0 when today's was already done.

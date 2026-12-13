@@ -12,7 +12,7 @@ const LOOPING := ["idle", "run", "roar_loop"]
 ## stand on y = 0: through the wolf's gallop the skinned paws reached 0.12 (front) and 0.08 (hind)
 ## below the ground, so the legs sank into it at every stride (tools: pose_tmp skinmin probe).
 const BODY_FIX := {"wolf": [0.0, 0.1]}
-const YAW_FIX := {"hero": {"run": 90.0}, "footman": {"run": 90.0}, "goblin": {"run": 90.0}, "sapper": {"run": 90.0}, "sera": {"run": 90.0}, "ranger": {"run": 90.0}, "ogre": {"roar": -90.0}, "troll": {"roar": -90.0}, "skeleton_knight": {"run": 80.0}}
+const YAW_FIX := {"hero": {"run": 90.0}, "footman": {"run": 90.0}, "goblin": {"run": 90.0}, "sapper": {"run": 90.0}, "sera": {"run": 90.0}, "ranger": {"run": 90.0}, "aldric": {"run": 90.0}, "ogre": {"roar": -90.0}, "troll": {"roar": -90.0}, "skeleton_knight": {"run": 80.0}}
 ## The blow lands this long after the swing starts. merge_character.py cut each attack clip to
 ## 0.62 s before and 0.42 s after the hands' fastest moment, but the export keeps the cut's start
 ## as a held pose (0.43 s for the humanoids, ~2 s for the brutes): see attack_impact().
@@ -103,7 +103,7 @@ func setup(p_model: String, p_scale: float, tint := Color.WHITE, weapon := "") -
 	if weapon != "" and skel:
 		# "w_axe+w_shield": a weapon in the right hand and a shield on the left forearm
 		for w in weapon.split("+"):
-			attach_weapon(w, "LeftForeArm" if w == "w_shield" else "LeftHand" if w == "w_bow" else "RightHand")
+			attach_weapon(w, "LeftForeArm" if w.ends_with("shield") else "LeftHand" if w == "w_bow" else "RightHand")
 	if MESH_BLADES.has(p_model) and skel and skel.find_bone("RightHand") >= 0:
 		var mb: Array = MESH_BLADES[p_model]
 		var rest := skel.get_bone_global_rest(skel.find_bone("RightHand")).basis.orthonormalized()
@@ -338,7 +338,7 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 		_blade_bone = "LeftHand"
 		if life:
 			_arm_life()
-	if weapon == "w_shield":
+	if weapon.ends_with("shield"):
 		w.scale = Vector3.ONE * 0.42
 		w.rotation_degrees = SHIELD_ROT
 		w.position = SHIELD_POS
@@ -353,6 +353,7 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 const GRIPS := {
 	"hero": [Vector3(0.0008, 0.0566, -0.0252), Vector3(-1, 0, 0), -75.0, Vector3(-0.3, -0.8, 0.52)],
 	"shade": [Vector3(0.0055, 0.0179, -0.0004), Vector3(1, 0, 0), 0.0],
+	"aldric": [Vector3(0.004, 0.0565, -0.02), Vector3(-1, 0, 0), -75.0, Vector3(-0.3, -0.8, 0.52)],
 }
 const GRIP_SLANT := deg_to_rad(40.0)
 ## Bow hands (hand_pose.py --left grip): the fist's centre and its thumb side in the LeftHand bone's
@@ -369,7 +370,7 @@ const BOW_REST := Vector3(0.25, -0.55, 0.8)
 ## while the idle clip plays. The footman's idle clip held it straight out sideways at the hip.
 const MESH_BLADES := {"footman": [Vector3(-0.55, 0.0, 0.84), Vector3(-0.32, -0.78, 0.54)]}
 ## The middle of each bladed weapon's handle along its length (model units, before scaling).
-const HANDLE := {"w_sword": 0.035, "w_dagger": -0.015}
+const HANDLE := {"w_sword": 0.035, "w_dagger": -0.015, "w_hammer": 0.02}
 const WEAPON_ROT := Vector3(-90, 0, 0)
 const WEAPON_POS := Vector3(0.0, 0.04, 0.0)
 ## The shield rides the left forearm, face forward, centred halfway down it and clear of the arm.
@@ -452,6 +453,51 @@ func anim_length(n: String) -> float:
 	if anim and anim.has_animation(n):
 		return anim.get_animation(n).length
 	return 1.0
+
+# ---------------------------------------------------------------- wing beats (fliers)
+
+## Fliers rigged by tools/pipeline/wing_rig.py (Body, WingL/WingL2, WingR/WingR2, Tail) have no
+## clips; flap() turns the bones. [bone, rest rotation, hinge axis in the bone's space, sign]
+var _wings := []
+
+## pitch: how far wing_rig.py leaned the creature forward (degrees); the hinge leans with it.
+func has_wings(pitch := 0.0) -> bool:
+	if _wings.is_empty() and skel and skel.find_bone("WingL") >= 0:
+		# the hinge runs along the creature's forward axis (+Z, leaned forward and down by pitch),
+		# whatever the bones' own axes are
+		var fwd := Vector3(0, -sin(deg_to_rad(pitch)), cos(deg_to_rad(pitch)))
+		for n in ["WingL", "WingL2", "WingR", "WingR2", "Tail"]:
+			var bi := skel.find_bone(n)
+			if bi < 0:
+				continue
+			var rest := skel.get_bone_global_rest(bi).basis.orthonormalized()
+			var axis := Vector3.UP if n == "Tail" else fwd
+			var sgn := -1.0 if n.begins_with("WingR") else 1.0
+			_wings.append([bi, skel.get_bone_rest(bi).basis.get_rotation_quaternion(), (rest.inverse() * axis).normalized(), sgn, n])
+	return not _wings.is_empty()
+
+## One wing beat pose at phase ph (radians; a beat per TAU): the downstroke takes 40% of the beat
+## and the upstroke 60%, the outer half lags the shoulder and bends further, and the tail sways at
+## half the rate. amp = shoulder swing in degrees around the spread pose.
+func flap(ph: float, amp: float, lift := 12.0) -> float:
+	if not has_wings():
+		return 0.0
+	var u := fposmod(ph, TAU) / TAU
+	# 1 at the top of the beat, -1 at the bottom; fast down, slow up
+	var w := cos(PI * u / 0.4) if u < 0.4 else -cos(PI * (u - 0.4) / 0.6)
+	var u2 := fposmod(ph - 0.7, TAU) / TAU
+	var w2 := cos(PI * u2 / 0.4) if u2 < 0.4 else -cos(PI * (u2 - 0.4) / 0.6)
+	for wd in _wings:
+		var n: String = wd[4]
+		var a := 0.0
+		if n == "Tail":
+			a = sin(ph * 0.5) * deg_to_rad(10.0)
+		elif n.ends_with("2"):
+			a = deg_to_rad(amp * 0.55 * w2 + lift * 0.4) * float(wd[3])
+		else:
+			a = deg_to_rad(amp * w + lift) * float(wd[3])
+		skel.set_bone_pose_rotation(wd[0], (wd[1] as Quaternion) * Quaternion(wd[2] as Vector3, a))
+	return w
 
 ## A white flash over the body on a hit, fading out over FLASH_T. `strength`: its opacity at the
 ## start (the title's close camera uses a softer one: at full strength a goblin a few metres off

@@ -2,7 +2,7 @@ class_name Hero
 extends Soldier
 ## Player-controlled hero: tap to move, auto-fights, levels up, respawns. Two skills: the first from
 ## the start, the second from battle level DB.SKILL2_LEVEL (Kael: flame charge, Sera: star ward,
-## Ren: piercing arrow). Both cast themselves when worth it and from the HUD buttons.
+## Ren: piercing arrow, Aldric: dawn shield). Both cast themselves when worth it and from the HUD buttons.
 
 signal leveled(lv: int)
 
@@ -256,10 +256,22 @@ func cast_skill() -> bool:
 		LevelMain.I.fx.charge(aim_point() + Vector3(0, 0.6, 0), Color(0.6, 0.9, 1.0), 0.8)
 		Audio.play("frost", -2.0)
 		return true
+	if _paladin():
+		# a leap and a two-handed smash: the hammer lands about 1.1 s into the clip
+		model.play("skill", 1.5, 0.06, true)
+		_skill_t = float(DB.hero_def().get("skill_hit", 0.7))
+		LevelMain.I.fx.telegraph(global_position, skill_radius(), _skill_t, Color(1.0, 0.85, 0.4))
+		LevelMain.I.fx.charge(aim_point() + Vector3(0, 0.8, 0), Color(1.0, 0.85, 0.45), _skill_t)
+		Audio.play("whirl", -6.0)
+		return true
 	model.play("skill", 1.6, 0.08, true)
 	_skill_t = 0.75
 	Audio.play("whirl", -2.0)
 	return true
+
+## Aldric (the dawn paladin): hammer and shield instead of fire.
+func _paladin() -> bool:
+	return DB.hero_def().get("skill_kind", "") == "judgment"
 
 func _archer() -> bool:
 	return DB.hero_def().get("projectile", "") == "arrow"
@@ -271,6 +283,9 @@ func _skill_impact() -> void:
 	if ranged:
 		_star_storm()
 		return
+	if _paladin():
+		_judgment()
+		return
 	var r: float = skill_radius()
 	var dmg_v: float = skill_damage()
 	LevelMain.I.fx.fire_ring(global_position, r)
@@ -279,6 +294,30 @@ func _skill_impact() -> void:
 		if e.alive and not e.flying and e.global_position.distance_to(global_position) < r:
 			e.damage(dmg_v, "physical")
 			e.burn(8.0, 3.0)
+	model.play("idle")
+
+## Aldric's hammer of judgment: the ground around him breaks in light; everything near is hurt and,
+## bosses aside, stunned.
+func _judgment() -> void:
+	var lv := LevelMain.I
+	var r: float = skill_radius()
+	var dmg_v: float = skill_damage()
+	var col := Color(1.0, 0.85, 0.45)
+	lv.fx.shockwave(global_position, r, col)
+	lv.fx.rune_circle(global_position, col, r * 1.4, 0.7)
+	lv.fx.dust(global_position, 1.3)
+	lv.fx.scorch(global_position, r * 0.45)
+	lv.fx.magic_burst(global_position + Vector3(0, 0.5, 0), col, 1.4)
+	lv.fx.light_flash(global_position + Vector3(0, 1.0, 0), col, 4.0, 8.0, 0.35)
+	lv.cam_rig.shake(0.45)
+	Audio.play("slam", -1.0, 0.08)
+	var stun_t2: float = float(DB.hero_def().get("skill_stun", 1.2))
+	for e: Enemy in lv.enemies.duplicate():
+		if e.alive and not e.flying and e.global_position.distance_to(global_position) < r:
+			e.damage(dmg_v, "physical")
+			if e.alive and not e.boss:
+				e.stun(stun_t2)
+				lv.fx.stun_stars(e)
 	model.play("idle")
 
 ## Sera: a rain of starlight on the chosen spot — heavy magic damage and a slow.
@@ -356,7 +395,24 @@ func _want_skill2() -> bool:
 		"pierce":
 			var ln := _pierce_line()
 			return int(ln[1]) >= 3 or (int(ln[1]) >= 1 and bool(ln[2]))
+		"aegis":
+			# when he or the soldiers around him are hard pressed
+			var hurt := 0
+			for s2 in _aegis_targets():
+				var so := s2 as Soldier
+				if so.target != null or so.hp < so.max_hp * 0.6:
+					hurt += 1
+			return hurt >= 3 or (hp < max_hp * 0.5 and target != null)
 	return false
+
+## Aldric's dawn shield reaches him and every soldier near him.
+func _aegis_targets() -> Array:
+	var out: Array = [self]
+	var r: float = float(skill2_def().get("radius", 4.0)) * (1.0 + 0.05 * DB.talent(hid, "skill"))
+	for s2: Soldier in LevelMain.I.soldiers:
+		if is_instance_valid(s2) and s2 != self and s2.alive and s2.global_position.distance_to(global_position) < r:
+			out.append(s2)
+	return out
 
 ## Kael: the best group to rush -> [centre, count, has boss, distance].
 func _charge_target() -> Array:
@@ -456,6 +512,11 @@ func cast_skill2() -> bool:
 			fx.charge(aim_point() + Vector3(0, 0.6, 0), WARD_COL, 0.55)
 			_skill_t = 0.6
 			Audio.play("star", -4.0, 0.1)
+		"aegis":
+			model.play("cheer", 1.6, 0.06, true)
+			fx.charge(aim_point() + Vector3(0, 0.8, 0), Color(1.0, 0.9, 0.55), 0.4)
+			_skill_t = 0.4
+			Audio.play("star", -3.0, 0.1)
 		"pierce":
 			var ln := _pierce_line()
 			if int(ln[1]) == 0:
@@ -520,6 +581,19 @@ func _skill2_impact() -> void:
 			model.play("idle")
 		"pierce":
 			_pierce_shot()
+			model.play("idle")
+		"aegis":
+			var col := Color(1.0, 0.85, 0.45)
+			var heal_k: float = float(d.get("heal", 0.15))
+			var keep: float = float(d["time"]) * (1.0 + 0.1 * DB.talent(hid, "skill"))
+			for s2 in _aegis_targets():
+				var so := s2 as Soldier
+				so.guard(float(d["block"]), keep)
+				so.hp = minf(so.max_hp, so.hp + so.max_hp * heal_k)
+				lv.fx.heal(so.global_position + Vector3(0, 0.6, 0))
+			lv.fx.shockwave(global_position, float(d.get("radius", 4.0)), col)
+			lv.fx.upgrade_beam(global_position, col)
+			Audio.play("upgrade", -4.0)
 			model.play("idle")
 
 func _ward_radius() -> float:

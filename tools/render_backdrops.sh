@@ -11,7 +11,7 @@ GODOT=${GODOT:-godot}
 SIZE=${SIZE:-3240x1350}
 OUT=assets/ui/backdrop
 mkdir -p "$OUT"
-for hero in kael:hero sera:sera ren:ranger; do
+for hero in kael:hero sera:sera ren:ranger aldric:aldric; do
   id=${hero%%:*}; model=${hero##*:}
   # (a render that fails must stop the script, not leave the previous run's picture to be copied:
   # Kael's picture was once rebuilt from a week-old render that way)

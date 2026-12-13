@@ -87,7 +87,8 @@ func _run() -> void:
 	var chars := {"footman": [1.7, "w_sword", "idle"], "ogre_king": [3.0, "", "roar"], "ranger": [1.85, "w_bow", "idle"], "sera": [1.8, "", "idle"], "sapper": [1.3, "", "run"], "ogre": [3.0, "", "roar"], "hero": [1.95, "w_sword", "idle"], "goblin": [1.25, "w_dagger", "run"], "shaman": [1.35, "", "run"],
 		"orc": [2.2, "w_axe", "run"], "warchief": [2.8, "w_axe", "run"], "troll": [4.2, "w_club", "idle", 25.0], "wolf": [1.5, "", ""], "gargoyle": [1.6, "", ""],
 		"skeleton": [1.45, "w_dagger", "attack", 0.0, 0.15], "skeleton_knight": [2.1, "", "attack", 0.0, 0.4], "lich": [3.7, "", "run", 0.0, 0.3],
-		"spear": [1.4, "", "run"], "rogue": [1.45, "w_dagger", "run"], "shield": [2.25, "w_axe+w_shield", "run"], "shade": [3.3, "w_dagger", "run"]}
+		"spear": [1.4, "", "run"], "rogue": [1.45, "w_dagger", "run"], "shield": [2.25, "w_axe+w_shield", "run"], "shade": [3.3, "w_dagger", "run"],
+		"aldric": [1.95, "w_hammer+w_pshield", "idle"], "bat": [1.0, "", ""], "wyvern": [2.6, "", ""]}
 	for k in chars:
 		if not only.is_empty() and not only.has(k):
 			continue
@@ -122,11 +123,12 @@ func _run() -> void:
 		var top := aabb.end.y
 		var c := Vector3(aabb.get_center().x, top - aabb.size.y * 0.3, aabb.get_center().z)
 		var dist := aabb.size.y * 1.25
-		var whole: bool = k in ["wolf", "gargoyle"]
+		var whole: bool = k in ["wolf", "gargoyle", "bat", "wyvern"]
 		if whole:
 			c = aabb.get_center()
 			dist = maxf(aabb.size.x, aabb.size.z) * 1.6
-		await _fit_portrait("portrait_" + k, c, dist, whole)
+		# the wyvern is built leaning into level flight (wing_rig.py pitch): seen from above and ahead
+		await _fit_portrait("portrait_" + k, c, dist, whole, Vector3(0.35, 1.1, 1.0) if k == "wyvern" else Vector3(0.35, 0.12, 1.0))
 	get_tree().quit()
 
 ## Frames a portrait from what actually rendered (skinned/animated meshes make the AABB a

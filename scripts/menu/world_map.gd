@@ -554,13 +554,17 @@ func _open_card(i: int) -> void:
 		var note := UI.ink(notes[Game.difficulty], 15, UI.MUTED)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		vb.add_child(note)
-	# iron challenge (three stars here) on the left, the way into the battle on the right
+	# iron and elite challenges (three stars here) on the left, the way into the battle on the right
 	var btns: Array = []
 	if Game.stars[i] >= 3:
 		var ib := UI.button("철인 도전", 18, false, Vector2(0, 58), "special")
 		ib.icon = Assets.tex("skull")
 		ib.pressed.connect(func(): Game.start_challenge(i))
 		btns.append(ib)
+		var eb := UI.button("정예 도전", 18, false, Vector2(0, 58), "special")
+		eb.icon = Assets.tex("ic_elite")
+		eb.pressed.connect(func(): Game.start_elite(i))
+		btns.append(eb)
 	var go := UI.button("출전", 26, true, Vector2(0, 58), "primary")
 	go.icon = Assets.tex("ic_play")
 	go.pressed.connect(func(): Game.start_level(i))
@@ -569,9 +573,20 @@ func _open_card(i: int) -> void:
 	var ar := UI.action_row(btns)
 	go.size_flags_stretch_ratio = 1.6
 	vb.add_child(ar)
-	var il := UI.ink(("✓ 철인 배지 획득" if Game.iron_done(i) else "철인 도전: 생명 3, 주문 없음, 골드 +40%") if Game.stars[i] >= 3 else "별 3개를 얻으면 철인 도전이 열립니다", 15, UI.SAGE if Game.iron_done(i) else UI.MUTED)
-	il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vb.add_child(il)
+	if Game.stars[i] < 3:
+		var lk := UI.ink("별 3개를 얻으면 철인 도전과 정예 도전이 열립니다", 15, UI.MUTED)
+		lk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(lk)
+		return
+	var tw: String = tr(DB.DAILY_MODS[DB.ELITE_MODS[i % DB.ELITE_MODS.size()]]["name"])
+	var lines := [
+		[Game.iron_done(i), "✓ 철인 배지 획득", tr("철인 도전: 생명 3, 주문 없음, 골드 +40%")],
+		[Game.elite_done(i), "✓ 정예 배지 획득", tr("정예 도전: 마지막 %d웨이브, 강한 적, 생명 %d, %s — 첫 성공 시 영웅 경험치 +%d") % [DB.ELITE_WAVES, DB.ELITE_LIVES, tw, DB.ELITE_XP]],
+	]
+	for ln in lines:
+		var il := UI.ink(ln[1] if ln[0] else ln[2], 15, UI.SAGE if ln[0] else UI.MUTED)
+		il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(il)
 
 func _open_endless_card() -> void:
 	var maps := []

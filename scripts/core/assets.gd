@@ -184,8 +184,8 @@ static func battle_models(level: int) -> Array:
 		out.append(DB.TOWERS[t]["levels"][0]["model"])
 	var hd := DB.hero_def()
 	out.append(hd["model"])
-	if str(hd.get("weapon", "")) != "":
-		out.append(hd["weapon"])
+	for wn in str(hd.get("weapon", "")).split("+", false):
+		out.append(wn)
 	if level >= 0 and level < DB.LEVELS.size():
 		for w in DB.LEVELS[level]["waves"]:
 			for e in w:

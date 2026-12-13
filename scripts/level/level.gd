@@ -78,8 +78,15 @@ func _ready() -> void:
 		# iron challenge: three lives, no spells, a little more gold to plan with
 		lives = 3
 		gold = int(gold * 1.4)
-	elif Game.daily:
-		# today's challenge: normal difficulty with the day's two twists
+	elif Game.daily or Game.elite:
+		if Game.elite:
+			# elite challenge: the region's last waves, tougher enemies, the gold earned before
+			# them, one life (DB.ELITE_*)
+			waves = waves.slice(maxi(waves.size() - DB.ELITE_WAVES, 0))
+			hp_mult *= DB.ELITE_HP * float(DB.ELITE_HP_ADJ.get(level_idx, 1.0))
+			gold = DB.elite_gold(level_idx)
+			lives = DB.ELITE_LIVES
+		# today's challenge / the elite twist: normal difficulty with the twists
 		if Game.daily_has("thrifty"):
 			gold = int(gold * 0.7)
 		if Game.daily_has("glass"):
@@ -106,7 +113,7 @@ func _ready() -> void:
 		gold = int(gold * 1.3)
 	if DB.up("gold"):
 		gold += 60
-	if DB.up("lives") and not Game.challenge and not Game.daily_has("glass"):
+	if DB.up("lives") and not Game.challenge and not Game.elite and not Game.daily_has("glass"):
 		lives += 2 if (Game.difficulty == 1 and not Game.endless) else 5
 	max_lives = lives
 	for p in def["paths"]:
@@ -123,6 +130,10 @@ func _ready() -> void:
 	world.name = "World"
 	add_child(world)
 	fx = FX.new()
+	# particle sizes and scale curves as written, small sparks no smaller than the 1 m they were
+	# tuned at (FX.size_floor)
+	fx.keep_scale = true
+	fx.size_floor = 1.0
 	add_child(fx)
 	var b: Array = def["bounds"]
 	var bounds := Rect2(b[0], b[2], b[1] - b[0], b[3] - b[2])
@@ -204,11 +215,14 @@ func _ready() -> void:
 		hud.show_banner(def["name"], "철인 도전 · 생명 3 · 주문 없음", Color(1.0, 0.55, 0.4))
 		for sid in hud.spell_btns:
 			((hud.spell_btns[sid] as Dictionary)["button"] as Control).visible = false
-	if Game.daily:
+	if Game.daily or Game.elite:
 		var names: Array = []
 		for m in Game.daily_mods:
 			names.append(tr(DB.DAILY_MODS[m]["name"]))
-		hud.show_banner(def["name"], tr("오늘의 도전") + " · " + " · ".join(names), Color(0.55, 0.85, 1.0))
+		if Game.elite:
+			hud.show_banner(def["name"], tr("정예 도전") + " · " + tr("생명 %d") % DB.ELITE_LIVES + " · " + " · ".join(names), Color(0.95, 0.75, 1.0))
+		else:
+			hud.show_banner(def["name"], tr("오늘의 도전") + " · " + " · ".join(names), Color(0.55, 0.85, 1.0))
 		if Game.daily_has("no_spells"):
 			for sid in hud.spell_btns:
 				((hud.spell_btns[sid] as Dictionary)["button"] as Control).visible = false
@@ -1836,6 +1850,8 @@ func _restart() -> void:
 		Game.start_endless(level_idx)
 	elif Game.daily:
 		Game.start_daily()
+	elif Game.elite:
+		Game.start_elite(level_idx)
 	elif Game.challenge:
 		Game.start_challenge(level_idx)
 	else:
@@ -2036,6 +2052,9 @@ func _victory() -> void:
 		# the day's twists do not change the region's stars
 		stars = prev_stars
 		_daily_reward = Game.daily_won(hero.hid if hero else Game.hero_id)
+	elif Game.elite:
+		stars = prev_stars
+		_daily_reward = Game.elite_won(level_idx, hero.hid if hero else Game.hero_id)
 	elif Game.challenge:
 		stars = prev_stars
 		Game.stat("iron_%d" % level_idx, 1, "max")
@@ -2055,6 +2074,8 @@ func _victory() -> void:
 		Game.stat("sera_wins")
 	if hero and hero.hid == "ren":
 		Game.stat("ren_wins")
+	if hero and hero.hid == "aldric":
+		Game.stat("aldric_wins")
 	var st_total := 0
 	for v in Game.stars:
 		st_total += int(v)
@@ -2167,6 +2188,9 @@ func _victory_modal(stars: int, prev_stars: int) -> void:
 		if Game.daily:
 			var dtxt := (tr("오늘의 도전 성공! 영웅 경험치 +%d · 연속 %d일") % [_daily_reward, Game.daily_streak()]) if _daily_reward > 0 else tr("오늘의 도전 성공! 오늘 보상은 이미 받았습니다")
 			notes.append(UI.label(dtxt, 19, Color(0.6, 0.88, 1.0), 5, "ui_black"))
+		elif Game.elite:
+			var etxt := (tr("정예 도전 성공! 정예 배지 · 영웅 경험치 +%d") % _daily_reward) if _daily_reward > 0 else tr("정예 도전 성공!")
+			notes.append(UI.label(etxt, 19, Color(0.95, 0.75, 1.0), 5, "ui_black"))
 		elif Game.challenge:
 			notes.append(UI.label("철인 도전 성공! 지역 카드에 철인 배지가 붙었습니다", 19, Color(1.0, 0.62, 0.45), 5, "ui_black"))
 		elif gained > 0 or (Game.difficulty == 1):
@@ -2190,7 +2214,7 @@ func _victory_modal(stars: int, prev_stars: int) -> void:
 		rb.icon = Assets.tex("ic_retry")
 		rb.pressed.connect(_restart)
 		btns.append(rb)
-		if level_idx < DB.LEVELS.size() - 1 and not Game.daily and not Game.challenge:
+		if level_idx < DB.LEVELS.size() - 1 and not Game.daily and not Game.challenge and not Game.elite:
 			var nb := UI.button("다음 지역", 22, true, Vector2(0, 56), "primary")
 			nb.icon = Assets.tex("ic_play")
 			nb.name = "Next"
@@ -2253,6 +2277,8 @@ const LEAK_TIPS := {
 	"orc": "오크 돌격병은 방어력이 높아요. 마법 탑으로 녹이세요.",
 	"warchief": "오크 족장은 함성으로 주변 적을 빠르게 해요. 명사수나 마법 탑으로 먼저 쓰러뜨리세요.",
 	"gargoyle": "가고일은 하늘을 날아요. 궁수 탑과 마법 탑만 공격할 수 있어요.",
+	"bat": "핏빛 박쥐는 떼로 빠르게 날아와요. 궁수 탑과 마법 탑을 길 초입에 두세요.",
+	"wyvern": "와이번은 날면서 병사에게 폭탄을 떨궈요. 궁수 탑과 마법 탑으로 병영에 닿기 전에 떨어뜨리세요.",
 	"shaman": "주술사는 주변 적을 치료해요. 먼저 처치하도록 우선순위를 '강적'으로 바꿔 보세요.",
 	"sapper": "폭탄병은 병사를 무시하고 달려요. 길 초입에 화력을 모으세요.",
 	"wolf": "다이어 울프는 매우 빨라요. 병영으로 막고 서리 첨탑으로 느리게 하세요.",
@@ -2392,7 +2418,7 @@ func _log_run(result: String, stars := 0) -> void:
 	for k in towers:
 		var t: Tower = towers[k]
 		tw.append("%s%d%s%s" % [t.type.substr(0, 2), t.level, ("-" + t.mastery) if t.mastery != "" else "", "+" if t.ability != "" else ""])
-	Game.log_play({"lv": level_idx, "d": Game.difficulty, "e": Game.endless, "c": Game.challenge, "h": hero.hid if hero else "",
+	Game.log_play({"lv": level_idx, "d": Game.difficulty, "e": Game.endless, "c": Game.challenge, "el": Game.elite, "h": hero.hid if hero else "",
 		"r": result, "s": stars, "wv": wave_idx + 1, "nw": waves.size(), "li": lives, "ml": max_lives,
 		"t": int(run_time), "k": run_kills, "g": gold, "tw": tw, "lw": _lost_by_wave, "lt": _leaks,
 		"sp": _spells_used, "hl": hero.level if hero else 0, "ts": int(Time.get_unix_time_from_system())})

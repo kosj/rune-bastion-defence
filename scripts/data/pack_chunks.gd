@@ -12,7 +12,8 @@ class_name PackChunks
 ##                               castle, portal, level-1 towers and their crews, its enemies
 ##   towers index_towers.pck     tower levels 2-3 (upgrades) and the troll: completes the 3D title
 ##   world  index_world.pck      everything else: later enemies (and the shieldbearer's shield),
-##                               bosses, the other heroes
+##                               bosses, the other heroes (Aldric with his title picture: the menu
+##                               chunk is at its cap; the title shows Kael's picture until then)
 ##
 ## Rules (checked by tools/split_pck.py and tools/check_chunks.sh):
 ## - a chunk may only refer to assets of the same or an earlier chunk;
@@ -51,6 +52,8 @@ const DATA := {
 			"assets/characters/lich*", "assets/characters/sera*", "assets/characters/ranger*",
 			"assets/characters/ogre*", "assets/characters/skeleton*", "assets/characters/gargoyle*",
 			"assets/characters/sapper*", "assets/characters/shade*", "assets/models/w_shield*",
+			"assets/characters/bat*", "assets/characters/wyvern*", "assets/characters/aldric*",
+			"assets/models/w_hammer*", "assets/models/w_pshield*", "assets/ui/backdrop/menu_aldric.*",
 			"assets/audio/music/battle_dark.*", "assets/audio/music/battle_river.*",
 			"assets/audio/music/battle_night.*", "assets/audio/music/boss.*"
 		]

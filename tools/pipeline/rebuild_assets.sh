@@ -40,6 +40,10 @@ blender -b -P "$H/process_hq.py" -- "$RAW/weapons_in/raw" "$OUT/models" "$M" \
  mortar:foot:1.25:1800:1024:512:hard:256:0:180 meteor:foot:1.4:900:512:512:soft:256:0.5:0 \
  shaman_crystal:height:1.1:900:512:512:hard:256:0.12:0 mage_crystal:height:1.0:700:512:512:hard:256:0.5:0 \
  2>&1 | grep -E "^(DONE)|Traceback|Error"
+# Aldric's hammer and shield (VARCO image->3D, 2026-12; sources in varco/raw_v9)
+blender -b -P "$H/process_hq.py" -- "$RAW/varco/raw_v9" "$OUT/models" "$M" \
+ w_hammer:height:1.1:900:512:512:hard:256:0.2:0 w_pshield:height:0.9:e1.0:512:256:hard:256:0.5:0 \
+ 2>&1 | grep -E "^(DONE)|Traceback|Error"
 python3 "$H/make_emit.py" "$OUT/models"
 # phone meshes for the mobile pack (mobile/models, swapped in by tools/build_web.sh)
 MOB=${MOB_OUT:-$OUT/mobile_models}
@@ -83,12 +87,24 @@ mc 512 $C/ranger.glb 1024 idle=$V8/ren_idle.glb run=$V8/ren_run.glb attack=$V8/r
 # Nox the Shadow King (VARCO 3D, 2026-11): walk, twin slash, fall, summon (cast) and rally (roar)
 A7=$RAW/varco/anim_v7
 mc 512 $C/shade.glb 1024 run=$A7/shade_walk.glb attack=$A7/shade_attack.glb death=$A7/shade_death.glb cast=$A7/shade_cast.glb roar=$A7/shade_roar.glb
+# Aldric the dawn paladin (VARCO 3D, 2026-12): T-pose 40k, idle/jog/downward strike/landing smash/fall/cheer/hit
+V9=$RAW/heroes_v9
+mc 512 $C/aldric.glb 1024 idle=$V9/brann_idle.glb run=$V9/brann_run.glb attack=$V9/brann_attack.glb skill=$V9/brann_skill.glb death=$V9/brann_death.glb cheer=$V9/brann_cheer.glb hit=$V9/brann_hit.glb
+# fliers: static VARCO meshes given a wing skeleton (wing_rig.py), leaned toward level flight;
+# the gargoyle's beats come from the same rig now (the scale pulse is only a fallback)
+R9=$RAW/varco/raw_v9
+mc 256 $C/bat.glb 512 idle=$R9/bat.glb
+mc 256 $C/wyvern.glb 1024 idle=$R9/wyvern.glb
+blender -b -P "$H/wing_rig.py" -- $C/gargoyle.glb $C/gargoyle.glb 2>&1 | grep -E "WROTE|Traceback|Error"
+blender -b -P "$H/wing_rig.py" -- $C/bat.glb $C/bat.glb hinge=0.2,0.36 tip=0.55,0.75 tris=4000 pitch=25 2>&1 | grep -E "WROTE|Traceback|Error"
+blender -b -P "$H/wing_rig.py" -- $C/wyvern.glb $C/wyvern.glb hinge=0.16,0.3 tip=0.5,0.72 tail=0.45 pitch=60 2>&1 | grep -E "WROTE|Traceback|Error"
 # hands: VARCO rigs have no finger bones, so the fingers are curled in the bind pose
 # (relaxed; Kael's sword hand a fist) - hand_pose.py
 python3 "$H/hand_pose.py" $C/hero.glb $C/hero.glb --left relaxed --right grip | grep WROTE
 python3 "$H/hand_pose.py" $C/sera.glb $C/sera.glb | grep WROTE
 python3 "$H/hand_pose.py" $C/ranger.glb $C/ranger.glb --left grip --right relaxed | grep WROTE
 python3 "$H/hand_pose.py" $C/shade.glb $C/shade.glb --left relaxed --right grip | grep WROTE
+python3 "$H/hand_pose.py" $C/aldric.glb $C/aldric.glb --left grip --right grip | grep WROTE
 # tower archers and mages too (the footman's hands already close on his sword and shield)
 python3 "$H/hand_pose.py" $C/archer_unit.glb $C/archer_unit.glb --left grip --right relaxed | grep WROTE
 python3 "$H/hand_pose.py" $C/mage_unit.glb $C/mage_unit.glb | grep WROTE

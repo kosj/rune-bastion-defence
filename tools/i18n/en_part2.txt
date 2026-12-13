@@ -380,3 +380,28 @@ Noto Sans CJK, Black Han Sans, Dela Gothic One (SIL Open Font License)	Noto Sans
 진행이 저장되지 않는 브라우저입니다	This browser will not keep your progress
 시크릿 창이나 사이트 데이터 차단에서는 탭을 닫으면 진행이 사라집니다. 설정 → 저장 코드 내보내기로 옮겨 둘 수 있어요.	In a private window or with site data blocked, progress is lost when the tab closes. Use Settings → Export to carry it over.
 최대	Max
+핏빛 박쥐	Blood Bat
+비행 · 떼로 빠르게 날아옴 → 궁수 탑의 연사와 마법 탑	Flying · swoops in fast swarms → rapid archer fire and mage towers
+와이번 폭격수	Wyvern Bomber
+비행 · 아래의 병사에게 폭탄을 떨굼 → 궁수·마법사 탑으로 일찍 격추	Flying · drops bombs on soldiers below → shoot it down early with archers and mages
+새벽의 성기사 알드릭	Aldric, Dawn Paladin
+빛의 방패	Shield of Light
+심판의 망치	Hammer of Judgment
+든든한 수호자. 방패로 적을 막아 세우고, 심판의 망치로 주변 적을 내려쳐 기절시킵니다. 새벽의 방패는 곁의 병사들까지 지켜 줍니다.	A steadfast guardian. He holds the line with his shield, and the Hammer of Judgment smashes and stuns the enemies around him. Dawn Shield protects the soldiers at his side as well.
+새벽의 방패	Dawn Shield
+6초 동안 자신과 곁의 병사들이 받는 피해를 절반으로 줄이고 체력을 15% 회복시킵니다.	For 6 seconds, halves the damage he and nearby soldiers take, and heals them for 15% of their health.
+빛의 집중	Radiant Focus
+새벽의 동료	Comrade of the Dawn
+알드릭과 함께 지역 클리어	Clear a region with Aldric
+정예의 증표	Mark of the Elite
+정예 도전 1회 성공	Win an Elite Challenge
+전설의 수호자	Legendary Guardian
+모든 지역 정예 도전 성공	Win the Elite Challenge in every region
+정예 도전	Elite Challenge
+정예 도전 성공! 정예 배지 · 영웅 경험치 +%d	Elite Challenge complete! Elite badge · Hero XP +%d
+정예 도전 성공!	Elite Challenge complete!
+핏빛 박쥐는 떼로 빠르게 날아와요. 궁수 탑과 마법 탑을 길 초입에 두세요.	Blood bats swoop in fast swarms. Put archer and mage towers near the start of the road.
+와이번은 날면서 병사에게 폭탄을 떨궈요. 궁수 탑과 마법 탑으로 병영에 닿기 전에 떨어뜨리세요.	Wyverns drop bombs on your soldiers as they fly. Bring them down with archers and mages before they reach the barracks.
+별 3개를 얻으면 철인 도전과 정예 도전이 열립니다	Earn 3 stars to unlock the Iron and Elite Challenges
+✓ 정예 배지 획득	✓ Elite badge earned
+정예 도전: 마지막 %d웨이브, 강한 적, 생명 %d, %s — 첫 성공 시 영웅 경험치 +%d	Elite Challenge: the last %d waves, tougher enemies, %d lives, %s — first win gives Hero XP +%d

@@ -97,7 +97,14 @@ const ENEMIES := {
 		"gold": 55, "lives": 4, "dmg": [14, 22], "atk_rate": 1.4, "scale": 2.8, "tint": Color(1.0, 0.55, 0.45),
 		"warcry": true, "desc": "전투 함성으로 주변 적 가속 → 최우선 처치"},
 	"gargoyle": {"name": "가고일", "model": "gargoyle", "hp": 85, "speed": 2.2, "armor": 0.0, "mr": 0.25,
-		"gold": 11, "lives": 1, "dmg": [0, 0], "atk_rate": 1.0, "scale": 1.6, "flying": true, "desc": "비행 - 병영·포병 무시 → 궁수"},
+		"gold": 11, "lives": 1, "dmg": [0, 0], "atk_rate": 1.0, "scale": 1.6, "flying": true, "flap": [2.4, 34.0], "desc": "비행 - 병영·포병 무시 → 궁수"},
+	"bat": {"name": "핏빛 박쥐", "model": "bat", "hp": 24, "speed": 3.3, "armor": 0.0, "mr": 0.0,
+		"gold": 3, "lives": 1, "dmg": [0, 0], "atk_rate": 1.0, "scale": 1.4, "flying": true, "flap": [6.5, 40.0, 25.0],
+		"desc": "비행 · 떼로 빠르게 날아옴 → 궁수 탑의 연사와 마법 탑"},
+	"wyvern": {"name": "와이번 폭격수", "model": "wyvern", "hp": 260, "speed": 1.7, "armor": 0.1, "mr": 0.3,
+		"gold": 24, "lives": 2, "dmg": [0, 0], "atk_rate": 1.0, "scale": 2.6, "flying": true, "flap": [1.5, 30.0, 60.0],
+		"bomber": {"range": 2.5, "dmg": [14, 22], "rate": 3.5, "radius": 1.6},
+		"desc": "비행 · 아래의 병사에게 폭탄을 떨굼 → 궁수·마법사 탑으로 일찍 격추"},
 	"ogre": {"name": "바위 오우거", "model": "ogre", "hp": 950, "speed": 0.95, "armor": 0.25, "mr": 0.25,
 		"gold": 62, "lives": 3, "dmg": [24, 34], "atk_rate": 2.0, "scale": 3.0,
 		"slam": true, "desc": "거대한 체력, 내려찍기로 병사 기절"},
@@ -202,6 +209,17 @@ const HEROES := {
 		"skill2": {"id": "pierce", "icon": "skill_pierce", "name": "꿰뚫는 화살", "cd": 16.0, "dmg": 120, "length": 14.0,
 			"voice": "ren_select", "desc": "일직선으로 날아가며 맞는 적 모두에게 방어를 무시하는 큰 피해를 줍니다."},
 	},
+	"aldric": {
+		"name": "새벽의 성기사 알드릭", "title": "빛의 방패", "model": "aldric", "scale": 1.95, "weapon": "w_hammer+w_pshield",
+		"portrait": "portrait_aldric", "skill_icon": "skill_hammer", "skill_name": "심판의 망치",
+		"desc": "든든한 수호자. 방패로 적을 막아 세우고, 심판의 망치로 주변 적을 내려쳐 기절시킵니다. 새벽의 방패는 곁의 병사들까지 지켜 줍니다.",
+		"hp": 380, "dmg": [13, 19], "armor": 0.5, "atk_rate": 1.05, "speed": 3.9, "ranged": false,
+		"respawn": 15.0, "regen": 9.0, "skill_cd": 15.0, "skill_dmg": 55, "skill_radius": 3.0, "skill_stun": 1.3,
+		"skill_kind": "judgment", "skill_hit": 0.75, "unlock": 5,
+		"skill2": {"id": "aegis", "icon": "skill_aegis", "name": "새벽의 방패", "cd": 24.0, "time": 6.0, "block": 0.5,
+			"heal": 0.15, "radius": 4.0, "voice": "aldric_select",
+			"desc": "6초 동안 자신과 곁의 병사들이 받는 피해를 절반으로 줄이고 체력을 15% 회복시킵니다."},
+	},
 }
 const HERO_XP := [0, 120, 320, 650, 1100]
 ## The hero's second skill opens at this battle level (the level resets every battle).
@@ -214,7 +232,7 @@ const HERO_TALENTS := [
 	{"id": "hp", "name": "강인함", "icon": "ht_hp", "desc": "최대 체력 +12% / 단계", "per": 0.12},
 	{"id": "dmg", "name": "무기 숙련", "icon": "ht_dmg", "desc": "공격력 +10% / 단계", "per": 0.10},
 	{"id": "skill", "name": "비전 집중", "icon": "ht_skill", "desc": "스킬 피해 +15% · 범위 +5% / 단계", "per": 0.15,
-		"names": {"kael": "불꽃 집중", "ren": "바람 집중"}},
+		"names": {"kael": "불꽃 집중", "ren": "바람 집중", "aldric": "빛의 집중"}},
 	{"id": "cd", "name": "전투 감각", "icon": "ht_cd", "desc": "스킬 재사용 -10% · 부활 -1.5초 / 단계", "per": 0.10},
 ]
 const TALENT_MAX := 3
@@ -288,6 +306,7 @@ const ACHIEVEMENTS := [
 	{"id": "sera", "name": "별빛의 동료", "desc": "세라와 함께 지역 클리어", "stat": "sera_wins", "goal": 1, "icon": "portrait_sera"},
 	{"id": "ogre_king", "name": "왕도의 수호자", "desc": "오우거 왕 고르막 처치", "stat": "ogre_king_kills", "goal": 1, "icon": "crown"},
 	{"id": "ren", "name": "바람의 동료", "desc": "렌과 함께 지역 클리어", "stat": "ren_wins", "goal": 1, "icon": "portrait_ranger"},
+	{"id": "aldric", "name": "새벽의 동료", "desc": "알드릭과 함께 지역 클리어", "stat": "aldric_wins", "goal": 1, "icon": "portrait_aldric"},
 	{"id": "iron", "name": "강철 의지", "desc": "철인 도전 1회 성공", "stat": "iron_clears", "goal": 1, "icon": "skull"},
 	{"id": "iron_all", "name": "철인 군주", "desc": "모든 지역 철인 도전 성공", "stat": "iron_clears", "goal": 11, "icon": "crown"},
 	{"id": "endless15", "name": "끝없는 전쟁", "desc": "무한 모드 15웨이브 도달", "stat": "endless_wave", "goal": 15, "icon": "wave_call"},
@@ -295,6 +314,8 @@ const ACHIEVEMENTS := [
 	{"id": "lich", "name": "망자의 안식", "desc": "리치 군주 모르가스 처치", "stat": "lich_kills", "goal": 1, "icon": "portrait_lich"},
 	{"id": "abilities", "name": "룬 장인", "desc": "타워 특수 능력 10회 습득", "stat": "abilities", "goal": 10, "icon": "a_teleport"},
 	{"id": "shade", "name": "빛을 든 자", "desc": "그림자 왕 녹스 처치", "stat": "shade_kills", "goal": 1, "icon": "portrait_shade"},
+	{"id": "elite", "name": "정예의 증표", "desc": "정예 도전 1회 성공", "stat": "elite_clears", "goal": 1, "icon": "ic_elite"},
+	{"id": "elite_all", "name": "전설의 수호자", "desc": "모든 지역 정예 도전 성공", "stat": "elite_clears", "goal": 11, "icon": "crown"},
 	{"id": "daily1", "name": "오늘의 용사", "desc": "오늘의 도전 첫 성공", "stat": "daily_wins", "goal": 1, "icon": "ic_daily"},
 	{"id": "daily7", "name": "한 주의 수호자", "desc": "오늘의 도전 7회 성공", "stat": "daily_wins", "goal": 7, "icon": "ic_daily"},
 	{"id": "streak3", "name": "꾸준한 방패", "desc": "오늘의 도전 3일 연속 성공", "stat": "daily_streak_best", "goal": 3, "icon": "ic_daily"},
@@ -306,9 +327,9 @@ static func endless_waves(count: int, paths: int, seed_v: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var out := []
-	var pool := [["goblin", 1, 1.0], ["wolf", 2, 1.3], ["spear", 3, 2.0], ["orc", 4, 6.0], ["shaman", 5, 2.2], ["gargoyle", 6, 2.8],
+	var pool := [["goblin", 1, 1.0], ["wolf", 2, 1.3], ["spear", 3, 2.0], ["orc", 4, 6.0], ["shaman", 5, 2.2], ["gargoyle", 6, 2.8], ["bat", 5, 1.0],
 		["rogue", 6, 2.6], ["sapper", 7, 2.4], ["skeleton", 4, 1.4], ["skeleton_knight", 9, 8.0], ["warchief", 9, 18.0],
-		["shield", 10, 9.0], ["ogre", 11, 26.0]]
+		["shield", 10, 9.0], ["ogre", 11, 26.0], ["wyvern", 12, 9.0]]
 	for n in range(1, count + 1):
 		var budget := 6.0 + n * 3.0 + pow(n, 1.3) * 0.9
 		var wave := []
@@ -384,6 +405,30 @@ static func daily_for(day: int, cleared: Array) -> Dictionary:
 		if ok:
 			mods.append(m)
 	return {"level": lv, "mods": mods}
+
+## Elite challenge (Kingdom Rush's "heroic" stage): the region's last six waves with tougher enemies,
+## five lives, and a twist of its own (a DAILY_MODS key). It starts with the gold a player would have
+## earned by then. The first win gives hero experience; the region card gets the elite badge.
+const ELITE_WAVES := 6
+const ELITE_HP := 1.25
+const ELITE_XP := 400
+const ELITE_LIVES := 5
+const ELITE_MODS := ["armored", "no_mage", "armored", "no_barracks", "horde", "no_spells", "armored", "no_hero", "swift", "no_barracks", "armored"]
+## Regions whose closing waves are already the hardest of the campaign (the citadel's 37-wolf rush)
+## get softer elite enemies: the expert AI lost every run there at x1.25 (tools/balance/sim.py
+## --extra elite=1).
+const ELITE_HP_ADJ := {5: 0.8}
+## Share of the earlier waves' bounty added to the starting gold.
+const ELITE_GOLD_K := 0.9
+
+static func elite_gold(idx: int) -> int:
+	var d: Dictionary = LEVELS[idx]
+	var ws: Array = d["waves"]
+	var g := 0.0
+	for wi in maxi(ws.size() - ELITE_WAVES, 0):
+		for grp in ws[wi]:
+			g += float(ENEMIES[grp[0]]["gold"]) * int(grp[1])
+	return int(int(d["gold"]) + g * ELITE_GOLD_K)
 
 const SPELLS := {
 	"meteor": {"name": "유성 낙하", "cd": 40.0, "dmg": 90, "radius": 2.6, "count": 5},
@@ -480,26 +525,26 @@ const LEVELS := [
 	{
 		"id": "moonwood", "name": "달빛 숲", "subtitle": "밤의 습격",
 		"desc": "달빛 아래 두 갈래 숲길로 가고일과 폭탄병이 숨어듭니다.",
-		"gold": 560, "lives": 20, "hp_mult": 0.81, "theme": "night",
+		"gold": 560, "lives": 20, "hp_mult": 0.84, "theme": "night",
 		"paths": [
 			[[-38, -15], [-26, -15], [-18, -8], [-10, -8], [-4, -2], [4, -2], [10, 4], [18, 4], [24, -2], [30, -2], [37, -2]],
 			[[-16, 28], [-16, 18], [-12, 10], [-8, 4], [-4, -2], [4, -2], [10, 4], [18, 4], [24, -2], [30, -2], [37, -2]],
 		],
 		"plots_auto": 15, "hero_start": [2, 2], "bounds": [-30, 30, -18, 17],
 		"waves": [
-			[["goblin", 10, 0.62, 0.0, 0], ["spear", 7, 0.83, 1.0, 1]],
-			[["gargoyle", 4, 1.2, 0.0, 0], ["wolf", 5, 0.75, 2.0, 1]],
-			[["orc", 3, 3.0, 0.0, 1], ["sapper", 5, 0.8, 2.0, 0], ["shaman", 3, 1.25, 4.0, 1]],
-			[["wolf", 12, 0.32, 0.0, 0], ["wolf", 11, 0.35, 0.0, 1]],
+			[["goblin", 9, 0.7, 0.0, 0], ["spear", 7, 0.83, 1.0, 1]],
+			[["gargoyle", 4, 1.2, 0.0, 0], ["wolf", 4, 1.0, 2.0, 1]],
+			[["orc", 3, 3.0, 0.0, 1], ["sapper", 4, 1.07, 2.0, 0], ["shaman", 3, 1.25, 4.0, 1]],
+			[["wolf", 10, 0.39, 0.0, 0], ["bat", 11, 0.39, 0.0, 1]],
 			[["ogre", 1, 1.0, 0.0, 0], ["gargoyle", 3, 1.28, 2.0, 1], ["rogue", 3, 1.5, 4.0, 0]],
-			[["sapper", 4, 1.6, 0.0, 1], ["orc", 7, 1.33, 2.0, 0], ["shaman", 3, 2.0, 4.0, 0]],
-			[["warchief", 1, 1.0, 0.0, 0], ["orc", 2, 2.56, 1.0, 0], ["ogre", 1, 1.0, 8.0, 1], ["wolf", 5, 0.36, 10.0, 1]],
-			[["gargoyle", 10, 0.78, 0.0, 0], ["rogue", 7, 0.93, 2.0, 1]],
-			[["sapper", 6, 1.0, 0.0, 0], ["sapper", 8, 0.71, 0.0, 1], ["gargoyle", 12, 0.51, 5.0, 0]],
+			[["sapper", 5, 1.2, 0.0, 1], ["orc", 6, 1.6, 2.0, 0], ["shaman", 3, 2.0, 4.0, 0]],
+			[["warchief", 1, 1.0, 0.0, 0], ["orc", 2, 2.56, 1.0, 0], ["ogre", 1, 1.0, 8.0, 1], ["wolf", 3, 0.58, 10.0, 1]],
+			[["gargoyle", 9, 0.88, 0.0, 0], ["rogue", 6, 1.12, 2.0, 1]],
+			[["sapper", 8, 0.71, 0.0, 0], ["sapper", 11, 0.5, 0.0, 1], ["bat", 26, 0.28, 5.0, 0]],
 			[["ogre", 2, 5.0, 0.0, 0], ["ogre", 1, 5.0, 2.0, 1], ["shaman", 3, 2.56, 4.0, 0], ["rogue", 3, 2.56, 6.0, 1]],
-			[["warchief", 2, 3.0, 0.0, 1], ["orc", 12, 0.9, 2.0, 0], ["gargoyle", 11, 0.66, 6.0, 1]],
-			[["wolf", 16, 0.31, 0.0, 0], ["sapper", 6, 0.88, 3.0, 1], ["ogre", 2, 7.0, 7.0, 0], ["gargoyle", 10, 0.54, 9.0, 1]],
-			[["warchief", 2, 4.0, 0.0, 0], ["ogre", 2, 6.0, 3.0, 1], ["orc", 10, 0.8, 4.0, 1], ["shaman", 3, 2.4, 6.0, 0], ["gargoyle", 13, 0.49, 10.0, 0]],
+			[["warchief", 2, 3.0, 0.0, 1], ["orc", 11, 0.99, 2.0, 0], ["gargoyle", 9, 0.83, 6.0, 1]],
+			[["wolf", 17, 0.29, 0.0, 0], ["sapper", 9, 0.55, 3.0, 1], ["ogre", 2, 7.0, 7.0, 0], ["bat", 17, 0.3, 9.0, 1]],
+			[["warchief", 2, 4.0, 0.0, 0], ["ogre", 2, 6.0, 3.0, 1], ["orc", 7, 1.2, 4.0, 1], ["shaman", 3, 2.4, 6.0, 0], ["gargoyle", 12, 0.53, 10.0, 0]],
 		],
 	},
 	{
@@ -555,28 +600,28 @@ const LEVELS := [
 	{
 		"id": "falls", "name": "통곡의 폭포", "subtitle": "안개 낀 절벽길",
 		"desc": "안개 자욱한 폭포 절벽을 따라 해골 기사단과 주술사가 몰려옵니다.",
-		"gold": 780, "lives": 20, "hp_mult": 0.97, "theme": "ruins",
+		"gold": 780, "lives": 20, "hp_mult": 0.98, "theme": "ruins",
 		"paths": [
 			[[-38, 1], [-29, 1], [-24, -6], [-16, -7], [-11, 0], [-12, 8], [-4, 12], [4, 9], [7, 1], [14, -4], [22, -3], [26, 5], [31, 9], [37, 9]],
 			[[3, -30], [3, -21], [7, -14], [10, -8], [14, -4], [22, -3], [26, 5], [31, 9], [37, 9]],
 		],
 		"plots_auto": 16, "hero_start": [8, 0], "bounds": [-30, 30, -18, 16],
 		"waves": [
-			[["skeleton", 11, 0.77, 0.0, 0], ["spear", 7, 1.0, 2.0, 1]],
+			[["skeleton", 10, 0.86, 0.0, 0], ["spear", 7, 1.0, 2.0, 1]],
 			[["wolf", 8, 0.55, 0.0, 0], ["shaman", 2, 2.0, 2.0, 0], ["skeleton", 11, 0.54, 4.0, 1]],
 			[["skeleton_knight", 2, 2.5, 0.0, 0], ["gargoyle", 4, 1.47, 2.0, 1]],
 			[["orc", 3, 2.85, 0.0, 0], ["sapper", 3, 1.5, 3.0, 0], ["skeleton", 10, 0.61, 4.0, 1]],
 			[["gargoyle", 7, 1.12, 0.0, 0], ["wolf", 8, 0.57, 3.0, 0]],
 			[["ogre", 1, 1.0, 0.0, 0], ["skeleton_knight", 2, 3.2, 2.0, 1], ["shaman", 3, 2.7, 4.0, 0]],
 			[["skeleton", 31, 0.28, 0.0, 0], ["skeleton", 30, 0.28, 2.0, 1]],
-			[["warchief", 1, 1.0, 0.0, 0], ["shield", 3, 3.6, 1.0, 0], ["sapper", 7, 0.8, 4.0, 1]],
+			[["warchief", 1, 1.0, 0.0, 0], ["shield", 3, 3.6, 1.0, 0], ["sapper", 6, 0.96, 4.0, 1]],
 			[["skeleton_knight", 4, 2.56, 0.0, 0], ["gargoyle", 7, 1.05, 3.0, 1], ["shaman", 3, 2.4, 6.0, 0]],
-			[["ogre", 2, 5.0, 0.0, 1], ["wolf", 15, 0.36, 2.0, 0], ["skeleton", 15, 0.41, 6.0, 1]],
-			[["sapper", 8, 0.71, 0.0, 0], ["skeleton_knight", 6, 1.36, 3.0, 1], ["gargoyle", 13, 0.49, 6.0, 0]],
-			[["warchief", 2, 4.0, 0.0, 0], ["orc", 4, 2.08, 2.0, 0], ["shaman", 4, 1.5, 4.0, 1], ["skeleton", 13, 0.48, 6.0, 1]],
-			[["ogre", 2, 5.0, 0.0, 0], ["skeleton_knight", 5, 2.25, 3.0, 1], ["gargoyle", 8, 0.94, 8.0, 0]],
-			[["skeleton_knight", 8, 1.4, 0.0, 0], ["skeleton_knight", 7, 1.4, 2.0, 1], ["wolf", 15, 0.35, 6.0, 0], ["sapper", 8, 0.63, 9.0, 1]],
-			[["warchief", 2, 3.0, 0.0, 1], ["ogre", 2, 5.0, 2.0, 0], ["skeleton_knight", 6, 1.82, 5.0, 0], ["gargoyle", 9, 0.83, 8.0, 1], ["skeleton", 18, 0.44, 10.0, 0]],
+			[["ogre", 2, 5.0, 0.0, 1], ["wolf", 14, 0.39, 2.0, 0], ["skeleton", 15, 0.41, 6.0, 1]],
+			[["sapper", 11, 0.5, 0.0, 0], ["skeleton_knight", 7, 1.13, 3.0, 1], ["bat", 27, 0.28, 6.0, 0]],
+			[["warchief", 2, 4.0, 0.0, 0], ["orc", 4, 2.08, 2.0, 0], ["shaman", 3, 2.25, 4.0, 1], ["skeleton", 14, 0.44, 6.0, 1]],
+			[["ogre", 2, 5.0, 0.0, 0], ["skeleton_knight", 5, 2.25, 3.0, 1], ["gargoyle", 7, 1.1, 8.0, 0]],
+			[["skeleton_knight", 8, 1.4, 0.0, 0], ["skeleton_knight", 7, 1.4, 2.0, 1], ["wolf", 15, 0.35, 6.0, 0], ["sapper", 6, 0.88, 9.0, 1]],
+			[["warchief", 2, 3.0, 0.0, 1], ["ogre", 2, 5.0, 2.0, 0], ["skeleton_knight", 6, 1.82, 5.0, 0], ["gargoyle", 8, 0.95, 8.0, 1], ["skeleton", 17, 0.47, 10.0, 0]],
 		],
 	},
 	{
@@ -622,19 +667,19 @@ const LEVELS := [
 			[["gargoyle", 5, 1.52, 0.0, 0], ["shield", 3, 2.8, 3.0, 1]],
 			[["ogre", 1, 1.0, 0.0, 0], ["goblin", 4, 0.69, 2.0, 1], ["shaman", 3, 2.0, 4.0, 0]],
 			[["warchief", 1, 1.0, 0.0, 1], ["orc", 5, 1.68, 1.0, 1], ["sapper", 3, 1.95, 5.0, 0]],
-			[["wolf", 14, 0.4, 0.0, 0], ["gargoyle", 12, 0.57, 3.0, 1]],
+			[["wolf", 19, 0.29, 0.0, 0], ["wyvern", 2, 3.0, 3.0, 1], ["bat", 11, 0.31, 6.0, 1]],
 			[["ogre", 1, 5.0, 0.0, 1], ["orc", 4, 2.08, 2.0, 0], ["shaman", 3, 2.7, 5.0, 1]],
 			[["sapper", 10, 0.69, 0.0, 0], ["rogue", 14, 0.52, 2.0, 1], ["wolf", 14, 0.32, 6.0, 0]],
 			[["warchief", 2, 4.0, 0.0, 0], ["ogre", 1, 5.0, 3.0, 1], ["gargoyle", 8, 0.82, 6.0, 0]],
-			[["orc", 14, 0.85, 0.0, 0], ["shield", 7, 1.33, 1.0, 1], ["shaman", 4, 2.13, 4.0, 0]],
-			[["ogre", 4, 3.0, 0.0, 0], ["sapper", 12, 0.57, 3.0, 1], ["wolf", 20, 0.31, 6.0, 1]],
-			[["warchief", 2, 3.5, 0.0, 1], ["ogre", 2, 6.0, 2.0, 0], ["orc", 8, 1.57, 4.0, 1], ["gargoyle", 10, 0.79, 8.0, 0]],
+			[["orc", 14, 0.85, 0.0, 0], ["shield", 7, 1.33, 1.0, 1], ["shaman", 3, 3.19, 4.0, 0]],
+			[["ogre", 4, 3.0, 0.0, 0], ["sapper", 11, 0.63, 3.0, 1], ["wolf", 20, 0.31, 6.0, 1]],
+			[["warchief", 2, 3.5, 0.0, 1], ["ogre", 2, 6.0, 2.0, 0], ["orc", 6, 2.2, 4.0, 1], ["gargoyle", 5, 0.99, 8.0, 0], ["wyvern", 2, 4.0, 10.0, 1]],
 		],
 	},
 	{
 		"id": "capital", "name": "왕도 최후의 방어선", "subtitle": "오우거 왕의 진격",
 		"desc": "오우거 왕 고르막이 세 갈래 길로 왕도에 진격합니다. 왕국의 운명을 건 마지막 결전!",
-		"gold": 980, "lives": 20, "hp_mult": 1.08, "theme": "autumn",
+		"gold": 980, "lives": 20, "hp_mult": 1.07, "theme": "autumn",
 		"paths": [
 			[[-38, -2], [-28, -2], [-22, -9], [-14, -9], [-9, -2], [-2, -2], [3, -8], [10, -8], [14, -1], [20, 4], [27, 4], [31, 0], [37, 0]],
 			[[-6, 30], [-6, 21], [-3, 14], [3, 10], [8, 10], [12, 5], [14, -1], [20, 4], [27, 4], [31, 0], [37, 0]],
@@ -648,40 +693,40 @@ const LEVELS := [
 			[["warchief", 1, 1.0, 0.0, 0], ["orc", 3, 2.08, 1.0, 0], ["wolf", 11, 0.32, 4.0, 2]],
 			[["gargoyle", 9, 0.96, 0.0, 2], ["sapper", 4, 1.17, 2.0, 1], ["orc", 4, 2.4, 4.0, 0]],
 			[["ogre", 1, 5.0, 0.0, 0], ["ogre", 1, 1.0, 3.0, 2], ["shaman", 3, 1.71, 4.0, 1]],
-			[["rogue", 14, 0.5, 0.0, 1], ["wolf", 15, 0.36, 2.0, 2], ["orc", 10, 0.93, 5.0, 0]],
-			[["warchief", 1, 4.0, 0.0, 2], ["orc", 8, 1.41, 2.0, 1], ["gargoyle", 11, 0.66, 5.0, 0]],
-			[["ogre", 3, 4.5, 0.0, 1], ["sapper", 6, 1.26, 3.0, 0], ["shaman", 3, 1.6, 5.0, 2]],
-			[["orc", 12, 1.0, 0.0, 0], ["shield", 5, 2.0, 1.0, 2], ["wolf", 19, 0.29, 4.0, 1], ["gargoyle", 11, 0.66, 7.0, 0]],
-			[["warchief", 2, 3.5, 0.0, 0], ["ogre", 5, 2.25, 2.0, 2], ["sapper", 9, 0.79, 5.0, 1], ["spear", 16, 0.47, 7.0, 0]],
-			[["ogre", 4, 4.0, 0.0, 1], ["shield", 5, 2.25, 2.0, 2], ["gargoyle", 13, 0.6, 6.0, 0]],
-			[["ogre_king", 1, 1.0, 6.0, 0], ["orc", 19, 0.68, 0.0, 0], ["warchief", 2, 4.0, 8.0, 1], ["ogre", 2, 6.0, 12.0, 2], ["gargoyle", 14, 0.55, 16.0, 1], ["wolf", 19, 0.29, 20.0, 2]],
+			[["rogue", 14, 0.5, 0.0, 1], ["wolf", 16, 0.34, 2.0, 2], ["orc", 10, 0.93, 5.0, 0]],
+			[["warchief", 1, 4.0, 0.0, 2], ["orc", 8, 1.41, 2.0, 1], ["wyvern", 3, 3.5, 5.0, 0]],
+			[["ogre", 3, 4.5, 0.0, 1], ["sapper", 5, 1.57, 3.0, 0], ["shaman", 3, 1.6, 5.0, 2]],
+			[["orc", 12, 1.0, 0.0, 0], ["shield", 5, 2.0, 1.0, 2], ["wolf", 20, 0.28, 4.0, 1], ["gargoyle", 10, 0.73, 7.0, 0]],
+			[["warchief", 2, 3.5, 0.0, 0], ["ogre", 5, 2.25, 2.0, 2], ["sapper", 8, 0.9, 5.0, 1], ["spear", 15, 0.5, 7.0, 0]],
+			[["ogre", 4, 4.0, 0.0, 1], ["shield", 5, 2.25, 2.0, 2], ["bat", 18, 0.28, 6.0, 0], ["wyvern", 2, 4.0, 9.0, 1]],
+			[["ogre_king", 1, 1.0, 6.0, 0], ["orc", 18, 0.72, 0.0, 0], ["warchief", 2, 4.0, 8.0, 1], ["ogre", 2, 6.0, 12.0, 2], ["gargoyle", 14, 0.55, 16.0, 1], ["wolf", 18, 0.31, 20.0, 2]],
 		],
 	},
 	{
 		# bonus region after the campaign: the shadow rogues' lair (stealth everywhere, two beacons)
 		"id": "hollow", "name": "그림자 심연", "subtitle": "끝나지 않은 밤",
 		"desc": "달빛 숲 깊은 곳, 그림자 왕 녹스가 숨어 다니는 도적 떼를 이끕니다. 등대를 밝히고 마법사 탑으로 그림자를 꿰뚫으세요.",
-		"gold": 1000, "lives": 20, "hp_mult": 1.13, "theme": "night",
+		"gold": 1000, "lives": 20, "hp_mult": 1.16, "theme": "night",
 		"paths": [
 			[[-38, 8], [-28, 8], [-22, 2], [-22, -6], [-15, -11], [-7, -11], [-2, -5], [-2, 2], [3, 7], [10, 7], [15, 1], [15, -6], [21, -11], [28, -8], [31, -2], [37, -2]],
 			[[-8, 30], [-8, 21], [-12, 15], [-9, 10], [-3, 8], [3, 7], [10, 7], [15, 1], [15, -6], [21, -11], [28, -8], [31, -2], [37, -2]],
 		],
 		"plots_auto": 16, "hero_start": [8, 2], "bounds": [-30, 30, -18, 17],
 		"waves": [
-			[["goblin", 18, 0.38, 0.0, 0], ["rogue", 5, 1.0, 3.0, 1]],
-			[["spear", 13, 0.47, 0.0, 0], ["wolf", 13, 0.29, 2.0, 1]],
+			[["goblin", 17, 0.4, 0.0, 0], ["rogue", 5, 1.0, 3.0, 1]],
+			[["spear", 12, 0.51, 0.0, 0], ["wolf", 13, 0.29, 2.0, 1]],
 			[["rogue", 13, 0.52, 0.0, 1], ["shaman", 4, 1.33, 3.0, 0]],
 			[["shield", 2, 4.0, 0.0, 0], ["orc", 2, 3.52, 1.0, 0], ["rogue", 5, 1.08, 4.0, 1]],
-			[["gargoyle", 9, 0.79, 0.0, 1], ["spear", 11, 0.56, 2.0, 0]],
-			[["ogre", 1, 1.0, 0.0, 0], ["rogue", 8, 0.86, 2.0, 1], ["sapper", 3, 1.8, 4.0, 0]],
-			[["warchief", 1, 1.0, 0.0, 0], ["shield", 3, 3.0, 1.0, 0], ["orc", 6, 1.6, 2.0, 1], ["shaman", 5, 1.0, 5.0, 0]],
-			[["rogue", 12, 0.59, 0.0, 0], ["rogue", 8, 0.79, 2.0, 1], ["gargoyle", 5, 1.28, 5.0, 0]],
-			[["ogre", 2, 5.0, 0.0, 1], ["spear", 12, 0.6, 2.0, 0], ["wolf", 16, 0.31, 5.0, 1]],
-			[["warchief", 1, 3.5, 0.0, 0], ["shield", 5, 2.0, 2.0, 1], ["skeleton_knight", 3, 3.0, 4.0, 0], ["rogue", 12, 0.49, 6.0, 1]],
-			[["gargoyle", 18, 0.4, 0.0, 1], ["sapper", 10, 0.61, 3.0, 0], ["rogue", 15, 0.41, 6.0, 0]],
-			[["ogre", 2, 6.0, 0.0, 0], ["shield", 4, 1.6, 2.0, 1], ["spear", 7, 1.09, 4.0, 0], ["shaman", 4, 1.48, 7.0, 1]],
-			[["warchief", 2, 4.8, 0.0, 1], ["ogre", 2, 5.0, 3.0, 0], ["rogue", 17, 0.41, 5.0, 0], ["gargoyle", 10, 0.73, 9.0, 1]],
-			[["shade", 1, 1.0, 6.0, 0], ["rogue", 19, 0.38, 0.0, 1], ["shield", 7, 1.51, 3.0, 0], ["ogre", 2, 6.0, 10.0, 1], ["spear", 23, 0.31, 14.0, 0], ["gargoyle", 15, 0.47, 18.0, 1]],
+			[["bat", 22, 0.28, 0.0, 1], ["spear", 16, 0.37, 2.0, 0]],
+			[["ogre", 1, 1.0, 0.0, 0], ["rogue", 7, 1.0, 2.0, 1], ["sapper", 4, 1.2, 4.0, 0]],
+			[["warchief", 1, 1.0, 0.0, 0], ["shield", 3, 3.0, 1.0, 0], ["orc", 6, 1.6, 2.0, 1], ["shaman", 4, 1.33, 5.0, 0]],
+			[["rogue", 11, 0.65, 0.0, 0], ["rogue", 8, 0.79, 2.0, 1], ["gargoyle", 5, 1.28, 5.0, 0]],
+			[["ogre", 2, 5.0, 0.0, 1], ["spear", 11, 0.66, 2.0, 0], ["wolf", 14, 0.36, 5.0, 1]],
+			[["warchief", 1, 3.5, 0.0, 0], ["shield", 5, 2.0, 2.0, 1], ["skeleton_knight", 3, 3.0, 4.0, 0], ["rogue", 10, 0.6, 6.0, 1]],
+			[["bat", 15, 0.28, 0.0, 1], ["wyvern", 3, 3.0, 2.0, 0], ["sapper", 12, 0.5, 3.0, 0], ["rogue", 16, 0.38, 6.0, 0]],
+			[["ogre", 2, 6.0, 0.0, 0], ["shield", 3, 2.4, 2.0, 1], ["spear", 7, 1.09, 4.0, 0], ["shaman", 5, 1.11, 7.0, 1]],
+			[["warchief", 2, 4.8, 0.0, 1], ["ogre", 2, 5.0, 3.0, 0], ["rogue", 16, 0.44, 5.0, 0], ["gargoyle", 8, 0.94, 9.0, 1]],
+			[["shade", 1, 1.0, 6.0, 0], ["rogue", 18, 0.4, 0.0, 1], ["shield", 6, 1.81, 3.0, 0], ["ogre", 2, 6.0, 10.0, 1], ["spear", 22, 0.32, 14.0, 0], ["gargoyle", 14, 0.51, 18.0, 1]],
 		],
 	},
 ]

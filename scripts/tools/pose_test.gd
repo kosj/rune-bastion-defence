@@ -31,13 +31,24 @@ func _ready() -> void:
 		cm.setup(s[0], s[2], Color.WHITE, s[3])
 		cm.position = Vector3((i - (spec.size() - 1) * 0.5) * gap, 0, 0)
 		cm.rotation_degrees.y = yaw
-		cm.play(s[1], 0.0001)
-		cm.anim.seek(s[4], true)
+		if str(s[1]).begins_with("flap"):
+			# "flap" / "flap60": a flier's wing pose (CharacterModel.flap) at phase seconds x TAU, the
+			# model leaned by the number (DB "flap" third value)
+			var pitch := float(str(s[1]).substr(4)) if str(s[1]).length() > 4 else 0.0
+			cm.has_wings(pitch)
+			cm.flap(float(s[4]) * TAU, 36.0)
+		else:
+			cm.play(s[1], 0.0001)
+			cm.anim.seek(s[4], true)
 		i += 1
 	var cam := Camera3D.new()
 	cam.fov = 40
 	add_child(cam)
 	cam.position = Vector3(0, 1.4, 1.5 + spec.size() * 1.5)
+	if OS.has_environment("POSE_CAM"):
+		# POSE_CAM="x,y,z": the camera position (it still looks at the lineup's middle)
+		var c := OS.get_environment("POSE_CAM").split(",")
+		cam.position = Vector3(float(c[0]), float(c[1]), float(c[2]))
 	cam.look_at(Vector3(0, 1.0, 0))
 	for k in 30:
 		await get_tree().process_frame

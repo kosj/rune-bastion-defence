@@ -13,6 +13,7 @@ var path: LanePath
 var dist := 0.0
 var lane := 0.0
 var flying := false
+var _flap_ph := randf() * TAU
 var boss := false
 var alive := true
 var blocker: Soldier = null
@@ -217,6 +218,8 @@ func _process(delta: float) -> void:
 			aura_armor = 0.0
 	if d.has("aura"):
 		_shield_aura(delta)
+	if d.has("bomber"):
+		_bomber(delta)
 	if d.get("vanish", false):
 		_vanish_t = maxf(_vanish_t - delta, 0.0)
 		_vanish_cd -= delta
@@ -300,8 +303,16 @@ func _procedural_anim(delta: float) -> void:
 		model.position.y = 0.42 * sc + absf(sin(ph)) * 0.22 * sc
 		model.rotation.x = sin(ph * 2.0) * 0.12 - _flinch * 0.22
 	elif flying:
-		var f := sin(Time.get_ticks_msec() * 0.018 + lane * 3.0)
-		model.scale = Vector3(1.0 + f * 0.14, 1.0 - f * 0.05, 1.0)
+		var fl: Array = d.get("flap", [2.6, 36.0, 0.0])
+		if model.has_wings(float(fl[2]) if fl.size() > 2 else 0.0):
+			# wing beats on the bones (wing_rig.py): DB "flap" = [beats per second, swing in degrees,
+			# the model's forward lean]; the body dips as the wings come up and rises on the downstroke
+			_flap_ph += delta * TAU * float(fl[0]) * clampf(slow_mult, 0.4, 1.0)
+			var w := model.flap(_flap_ph, float(fl[1]))
+			model.position.y = -w * 0.035 * sc
+		else:
+			var f := sin(Time.get_ticks_msec() * 0.018 + lane * 3.0)
+			model.scale = Vector3(1.0 + f * 0.14, 1.0 - f * 0.05, 1.0)
 
 func _fight(delta: float) -> void:
 	var bp := blocker.global_position
@@ -527,6 +538,46 @@ func _shield_aura(delta: float) -> void:
 		if o != self and o.alive and o.global_position.distance_to(global_position) < r:
 			o.aura_t = 0.4
 			o.aura_armor = maxf(o.aura_armor, float(d["aura"]))
+
+## Wyvern bomber: flies over the defenders and drops a bomb on the soldier (or hero) below every
+## few seconds; it hurts everyone around where it lands. It does not stop flying.
+var _bomb_cd := 1.5
+
+func _bomber(delta: float) -> void:
+	_bomb_cd -= delta
+	if _bomb_cd > 0.0:
+		return
+	var bd: Dictionary = d["bomber"]
+	var tgt := _ranged_target(float(bd["range"]))
+	if tgt == null:
+		_bomb_cd = 0.3
+		return
+	_bomb_cd = float(bd["rate"])
+	var lv := LevelMain.I
+	var from := global_position + Vector3(0, 0.2, 0)
+	# aimed a little ahead of where the soldier stands: it may step, the blast still catches it
+	var to := tgt.global_position
+	var b := Assets.instance("p_bomb")
+	b.scale = Vector3.ONE * 0.8
+	lv.world.add_child(b)
+	b.global_position = from
+	var dmg_v := randf_range(bd["dmg"][0], bd["dmg"][1]) * lv.enemy_dmg_mult
+	var r: float = bd["radius"]
+	var dur := clampf(sqrt(maxf(from.y - to.y, 0.5) / 4.9), 0.35, 0.8)
+	var tw := b.create_tween().set_parallel(true)
+	tw.tween_property(b, "global_position:x", to.x, dur)
+	tw.tween_property(b, "global_position:z", to.z, dur)
+	tw.tween_property(b, "global_position:y", to.y + 0.2, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(b, "rotation:x", TAU, dur)
+	tw.chain().tween_callback(func():
+		if is_instance_valid(lv) and lv.is_inside_tree():
+			for s2: Soldier in lv.soldiers:
+				if is_instance_valid(s2) and s2.alive and Vector2(s2.global_position.x - to.x, s2.global_position.z - to.z).length() < r:
+					s2.take_damage(dmg_v)
+			lv.fx.explosion(to, 0.45)
+			Audio.play("boom", -8.0, 0.15, 2)
+		b.queue_free())
+	Audio.play("fuse", -10.0, 0.15)
 
 ## Spear-thrower: true while it stands and throws (the caller then does not walk it on).
 func _ranged_update(delta: float) -> bool:
