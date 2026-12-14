@@ -110,6 +110,14 @@ func _ready() -> void:
 		_menu = (load("res://scenes/main_menu.tscn") as PackedScene).instantiate()
 		get_tree().root.add_child.call_deferred(_menu)
 		_shots_at = [3.0, 6.0]
+		if args.has("cover"):
+			# cover=1: the live title scene without its UI (store cover / trailer footage)
+			_shots_at = []
+			get_tree().process_frame.connect(func():
+				if is_instance_valid(_menu) and _menu.ui:
+					_menu.ui.visible = false
+					_menu.shift_override = float(args.get("cover_shift", "0"))
+					_menu.cam_hold = float(args.get("cover_cam", "-1")))
 		if args.has("backdrop"):
 			# title backdrop for the streamed start: the diorama at the entrance's first camera pose, no UI
 			_shots_at = []

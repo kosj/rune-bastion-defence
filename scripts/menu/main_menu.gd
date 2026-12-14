@@ -428,7 +428,15 @@ const FOV := 40.0
 ## The backdrop pictures are rendered with the wide shift; upright they slide back by as much.
 const LENS_SHIFT := 0.3
 
+## >= 0: a fixed shift instead (test_runner cover=1: store footage without the UI, hero centred)
+var shift_override := -1.0
+## >= 0: the orbit stopped where it is at this time, no lean-in on fights (cover_cam=: a still
+## camera keeps an animated GIF small, only the characters change)
+var cam_hold := -1.0
+
 func lens_shift() -> float:
+	if shift_override >= 0.0:
+		return shift_override
 	return 0.0 if Game.tall else LENS_SHIFT
 
 func _process(delta: float) -> void:
@@ -449,10 +457,11 @@ func _process(delta: float) -> void:
 	# the castle (it was 9.5 m off and a little above: a small figure in a wide view)
 	# The whole rig turns about the hero's spot, so he holds his place on screen (clear of the
 	# buttons) while the castle and the towers slide behind him.
-	var a := sin(_t * 0.07) * 0.28
+	var ct := cam_hold if cam_hold >= 0.0 else _t
+	var a := sin(ct * 0.07) * 0.28
 	var rig := Basis(Vector3.UP, a)
 	var centre := Vector3(1.5, 0, 5.5)
-	var pos := centre + rig * Vector3(0, 1.8 + sin(_t * 0.15) * 0.15, 6.8)
+	var pos := centre + rig * Vector3(0, 1.8 + sin(ct * 0.15) * 0.15, 6.8)
 	var look := centre + rig * Vector3(-0.3, 2.5, -6.5)
 	# Upright screens have no lens shift and the buttons across the bottom: a step further back
 	# and a little to the right, the hero in the middle. (Eased in with the entrance, so it starts
@@ -462,7 +471,7 @@ func _process(delta: float) -> void:
 		pos += rig * Vector3(0, 0.4, 2.2) * k
 		look += rig * Vector3(0.8, -0.9, 0) * k
 	# while a fight is on, the camera eases in a little, and back out after the cheer
-	if _life:
+	if _life and cam_hold < 0.0:
 		_focus = move_toward(_focus, 1.0 if _life.fighting() else 0.0, delta * 0.35)
 		var f := _focus * _focus * (3.0 - 2.0 * _focus)
 		pos += (look - pos).normalized() * 1.1 * f + Vector3(0, -0.25, 0) * f

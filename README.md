@@ -65,6 +65,8 @@ Kingdom Rush · Bloons TD 6 계열(경로형 타워 디펜스 + 영웅 + 스킬 
 - **페이지 설정**: 프로젝트 종류 HTML, 업로드한 ZIP에 "This file will be played in the browser", Embed in page 1280×720, Mobile friendly(방향 Default), Fullscreen button 켬, SharedArrayBuffer 끔(단일 스레드 빌드).
 - **자동 올리기(선택)**: 저장소 설정에 `BUTLER_API_KEY` 비밀 값(itch.io 계정 설정의 API keys)과 `ITCH_TARGET` 변수(예: `이름/rune-bastion:html5`)를 넣으면, CI가 `gh-pages` 배포 뒤 butler로 같은 빌드를 그 채널에 올립니다. 첫 업로드는 페이지를 먼저 만들어야 하고, butler로 처음 올린 채널 파일에도 "played in the browser"를 한 번 표시합니다.
 
+- 커버 애니메이션(630x500 GIF): 타이틀을 UI 없이 녹화하고(`test_runner` `cover=1`, `cover_cam=`으로 카메라를 멈춤, `cover_shift=`로 영웅 위치) 로고를 얹어 GIF로 만듭니다(`tools/promo/make_cover_gif.py` 머리말의 순서). itch는 마우스를 올릴 때까지 첫 프레임만 보여 주므로, 첫 프레임은 싸움 장면의 한 컷으로 둡니다. 카메라가 돌면 모든 픽셀이 바뀌어 13MB가 넘었고, 멈추니 3MB입니다.
+
 ## 플레이 통계 (Google Analytics 4)
 
 웹판은 익명 플레이 통계를 GA4(측정 ID `G-4BSCR1K1LM`, 스트림 `Rune Bastion Web`)로 보냅니다.
