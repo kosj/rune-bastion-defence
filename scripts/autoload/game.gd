@@ -40,6 +40,7 @@ var ui_scale := 1.0
 var screen_shake := true
 var vibration := true
 var language := ""       # "" = follow the browser / OS language
+var share_stats := true  # anonymous play statistics (Analytics); Settings can switch it off
 var battery_saver := false  # cap the frame rate at 30 (cooler, longer-lasting phones)
 
 var _fade_layer: CanvasLayer
@@ -484,6 +485,7 @@ func save() -> void:
 	cf.set_value("settings", "vibration", vibration)
 	cf.set_value("settings", "language", language)
 	cf.set_value("settings", "battery_saver", battery_saver)
+	cf.set_value("settings", "share_stats", share_stats)
 	cf.set_value("meta", "version", SAVE_VERSION)
 	cf.save(SAVE_PATH)
 	_ask_persist()
@@ -546,6 +548,7 @@ func _apply_config(cf: ConfigFile) -> void:
 	vibration = bool(cf.get_value("settings", "vibration", vibration))
 	language = str(cf.get_value("settings", "language", language))
 	battery_saver = bool(cf.get_value("settings", "battery_saver", battery_saver))
+	share_stats = bool(cf.get_value("settings", "share_stats", share_stats))
 
 # ---------------------------------------------------------------- save transfer codes
 

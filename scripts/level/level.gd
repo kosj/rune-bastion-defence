@@ -1262,6 +1262,8 @@ func _call_wave() -> void:
 		overlay.float_text(_wave_button_world(), tr("+%d 보너스!") % bonus, UI.GOLD, 1.3)
 	state = "playing"
 	wave_idx += 1
+	if wave_idx == 0 and not Game.testing:
+		Analytics.level_start(level_idx, hero.hid if hero else "")
 	if Game.endless and wave_idx > 0:
 		add_gold(20 + wave_idx * 3, _wave_button_world(), true)
 	groups.clear()
@@ -2422,6 +2424,8 @@ func _log_run(result: String, stars := 0) -> void:
 		"r": result, "s": stars, "wv": wave_idx + 1, "nw": waves.size(), "li": lives, "ml": max_lives,
 		"t": int(run_time), "k": run_kills, "g": gold, "tw": tw, "lw": _lost_by_wave, "lt": _leaks,
 		"sp": _spells_used, "hl": hero.level if hero else 0, "ts": int(Time.get_unix_time_from_system())})
+	Analytics.level_end(level_idx, hero.hid if hero else "", {"result": result, "wave": wave_idx + 1, "waves": waves.size(),
+		"lives": lives, "stars": stars, "time_s": int(run_time)})
 
 func _exit_tree() -> void:
 	if state == "playing" or state == "ready":

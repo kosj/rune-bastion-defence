@@ -405,3 +405,4 @@ Noto Sans CJK, Black Han Sans, Dela Gothic One (SIL Open Font License)	Noto Sans
 별 3개를 얻으면 철인 도전과 정예 도전이 열립니다	Earn 3 stars to unlock the Iron and Elite Challenges
 ✓ 정예 배지 획득	✓ Elite badge earned
 정예 도전: 마지막 %d웨이브, 강한 적, 생명 %d, %s — 첫 성공 시 영웅 경험치 +%d	Elite Challenge: the last %d waves, tougher enemies, %d lives, %s — first win gives Hero XP +%d
+익명 플레이 통계 보내기 (게임 개선용)	Send anonymous play statistics (to improve the game)

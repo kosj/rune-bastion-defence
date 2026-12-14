@@ -397,6 +397,7 @@ const T := {
 	"음성과 음악": "Voices and music",
 	"음악": "Music",
 	"이 영웅으로 출전": "Choose this hero",
+	"익명 플레이 통계 보내기 (게임 개선용)": "Send anonymous play statistics (to improve the game)",
 	"일반": "Normal",
 	"일시 정지": "Paused",
 	"일직선으로 날아가며 맞는 적 모두에게 방어를 무시하는 큰 피해를 줍니다.": "Flies in a straight line, dealing heavy armor-ignoring damage to every enemy it passes.",

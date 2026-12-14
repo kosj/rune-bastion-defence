@@ -65,6 +65,16 @@ Kingdom Rush · Bloons TD 6 계열(경로형 타워 디펜스 + 영웅 + 스킬 
 - **페이지 설정**: 프로젝트 종류 HTML, 업로드한 ZIP에 "This file will be played in the browser", Embed in page 1280×720, Mobile friendly(방향 Default), Fullscreen button 켬, SharedArrayBuffer 끔(단일 스레드 빌드).
 - **자동 올리기(선택)**: 저장소 설정에 `BUTLER_API_KEY` 비밀 값(itch.io 계정 설정의 API keys)과 `ITCH_TARGET` 변수(예: `이름/rune-bastion:html5`)를 넣으면, CI가 `gh-pages` 배포 뒤 butler로 같은 빌드를 그 채널에 올립니다. 첫 업로드는 페이지를 먼저 만들어야 하고, butler로 처음 올린 채널 파일에도 "played in the browser"를 한 번 표시합니다.
 
+## 플레이 통계 (Google Analytics 4)
+
+웹판은 익명 플레이 통계를 GA4(측정 ID `G-4BSCR1K1LM`, 스트림 `Rune Bastion Web`)로 보냅니다.
+- 이벤트는 `scripts/autoload/analytics.gd` 한 곳에서만 보냅니다: `game_ready`(첫 로딩 시간·언어·기기), `level_start`·`level_end`(레벨·모드·난이도·영웅, 결과·웨이브·남은 생명·별·시간·평균 FPS), `hero_select`. 페이지가 모든 이벤트에 `platform`(itch·github·crazygames·web)과 `app_version`(빌드 id)을 붙입니다.
+- 구글 태그는 게임이 켤 때만 불러오고(`web/shell.html`의 `rbStats`), 로컬 테스트 서버(localhost·127.0.0.1)에서는 아예 불러오지 않습니다. 그래서 `browser_test.py`·`itch_frame_test.py`·CI는 아무것도 보내지 않습니다. 자동 플레이(`Game.testing`)도 보내지 않습니다.
+- 플레이어는 브라우저 저장소의 무작위 id(`rb_cid`)입니다. 포털 iframe에서는 제3자 쿠키가 막힐 수 있어 이 id를 `client_id`로 넘깁니다. 광고 신호(Google signals, 광고 개인화)는 끕니다.
+- 설정의 "익명 플레이 통계 보내기"로 끌 수 있습니다(`Game.share_stats`, 웹에서만 보임).
+- GA4 보고서에서 매개변수를 보려면 관리 → 맞춤 정의에 등록합니다. 측정기준: `level`, `mode`, `difficulty`, `hero`, `result`, `platform`, `device`, `lang`. 측정항목: `wave`, `waves`, `lives`, `stars`, `time_s`, `fps`, `load_ms`.
+- 확인: 로컬이 아닌 https 주소가 있어야 태그가 켜집니다. Playwright에서 `page.route("https://rb.test/**")`로 빌드 파일을 내주고 `window.dataLayer`를 읽으면 보낼 이벤트를 볼 수 있습니다.
+
 ## 에셋 파이프라인
 - **원본 생성 (NCSOFT VARCO 3D)**: 컨셉 이미지 → 3D 메시 → (캐릭터는) 자동 리깅·애니메이션. 타워 12종·성·포털·건설 부지는 **고폴리(6만~8만 삼각형) + 2048 텍스처**로, 배경 소품 11종은 같은 컨셉 이미지에서 **3만~6만 삼각형 + 2048 텍스처**로 다시 생성했습니다(처음 것은 3천~8천 삼각형이라 잎이 구겨져 보였습니다). 다시 만든 소품의 색은 `ALBEDO_REF`로 처음 소품의 팔레트에 맞춥니다(새 소나무가 훨씬 밝게 나왔습니다).
 - **게임용 변환 (`tools/pipeline/rebuild_assets.sh`, Blender 4.5 헤드리스)**: 원본 다운로드 폴더에서 전체 에셋을 다시 만듭니다(`RAW=<원본 폴더> ./tools/pipeline/rebuild_assets.sh <출력 폴더>`). VARCO 원본(약 400MB)은 저장소에 넣지 않았습니다.

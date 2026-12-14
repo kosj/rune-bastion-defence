@@ -33,6 +33,7 @@ func _ready() -> void:
 		_show_backdrop()
 	Content.chunk_ready.connect(_on_chunk_ready)
 	Game.mark("menu_built")
+	Analytics.game_ready()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	Game.mark("menu_first_frame")
@@ -857,6 +858,7 @@ func _open_heroes() -> void:
 			b.pressed.connect(func():
 				Game.hero_id = id
 				Game.save()
+				Analytics.event("hero_select", {"hero": id})
 				Audio.play("upgrade", -4.0)
 				Audio.voice(id + "_select", 0.0, 0.5)
 				if _hero:
@@ -1521,6 +1523,11 @@ func _open_settings() -> void:
 		Game.battery_saver = v
 		Game.apply_quality()
 		Game.save()))
+	if OS.has_feature("web"):
+		left.add_child(_toggle("익명 플레이 통계 보내기 (게임 개선용)", Game.share_stats, func(v):
+			Game.share_stats = v
+			Analytics.apply()
+			Game.save()))
 	# --- interface, language, save data
 	right.add_child(_section("화면과 언어"))
 	var scales := [[0.9, "작게"], [1.0, "보통"], [1.15, "크게"]]
