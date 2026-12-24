@@ -121,7 +121,10 @@ func _process_modification_with_delta(delta: float) -> void:
 		_pins.clear()
 	if _w <= 0.0:
 		_aim_blade(sk)
-		if _ww <= 0.0 and _rw <= 0.0 and not running:
+		# (not while a clip that wants it has just begun: the first update after set_idle can come
+		# with a delta of 0, the weights are still 0, and it switched itself off for good. After his
+		# first fight the hero stood stiff, his sword held as the bare clip holds it)
+		if _ww <= 0.0 and _rw <= 0.0 and not running and not want:
 			active = false
 		return
 	_t += delta
@@ -188,7 +191,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	# and in toward the body: the VARCO idle holds the arms 20-25 deg out from the sides, stiff as
 	# a mannequin's A-pose (the sword arm less, so the blade stays clear of the leg)
 	_rot(sk, "LeftArm", Vector3.BACK, -ARMS_IN * d)
-	_rot(sk, "RightArm", Vector3.BACK, ARMS_IN * 0.7 * d)
+	# (with a sword in hand hardly at all: the pommel went into the tunic)
+	_rot(sk, "RightArm", Vector3.BACK, ARMS_IN * (0.7 if wrist_twist == 0.0 else 0.15) * d)
 	# the head keeps the eyes level through the breath and looks around
 	_rot(sk, "Neck", Vector3.UP, _look.x * 0.35 * k)
 	_rot(sk, "Neck", Vector3.RIGHT, _look.y * 0.4 * k)

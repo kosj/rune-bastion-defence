@@ -377,22 +377,25 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 		# (Aldric's curves the other way: his fingertips came through beside the boss)
 		w.position = SHIELD_POS + ({"w_fshield": Vector3(0, -0.02, 0.045), "w_pshield": Vector3(0, -0.02, 0.04)}.get(weapon, Vector3.ZERO) as Vector3)
 
-## Weapon hands that tools/pipeline/hand_pose.py closed into a fist ("grip"): where the handle
-## runs through the fist and which way its thumb side points, in the Hand bone's space (from the
-## tool's log: "grip centre (bone space)", "toward the thumb"), how far IdleLife turns the hand
-## over at rest (degrees about the forearm) and where the blade then points at rest (model space:
-## faces +Z, left is +X; the wrist bends to it). Kael's idle clip holds the sword across the
-## thighs; turned over it hung straight down onto his foot. At rest it now points forward and a
-## little out, the tip about a stride in front of the right foot.
+## Weapon hands that tools/pipeline/hand_pose.py closed into a fist. In order, all but the first
+## three optional:
+##   where the handle runs through the fist, and which way its thumb side points: the Hand bone's
+##     space, from the tool's log ("grip centre (bone space)", "toward the thumb")
+##   how far IdleLife turns the forearm and hand at rest (degrees). The VARCO idle holds the palm
+##     backwards, a sword across the thighs; +72 turns the thumb side to the front, as an arm hangs.
+##     (It was -75, thumb to the back, and the wrist then bent 85 degrees to bring the tip forward)
+##   where the blade points at rest (model space: faces +Z, left is +X); the wrist bends to it
+##   how far the handle leans toward the fingers (the tool's "handle slant"; GRIP_SLANT)
+##   the same turn while running
 const GRIPS := {
-	"hero": [Vector3(0.0009, 0.0518, -0.022), Vector3(-1, 0, 0), 80.0, Vector3(-0.06, -0.62, 0.78), deg_to_rad(15.0), 55.0],
+	"hero": [Vector3(0.0009, 0.0518, -0.022), Vector3(-1, 0, 0), 72.0, Vector3(-0.36, -0.6, 0.71), deg_to_rad(15.0), 55.0],
 	"shade": [Vector3(0.0055, 0.0179, -0.0004), Vector3(1, 0, 0), 0.0],
-	"aldric": [Vector3(0.004, 0.0565, -0.02), Vector3(-1, 0, 0), 80.0, Vector3(-0.1, -0.66, 0.74), GRIP_SLANT, 55.0],
+	"aldric": [Vector3(0.004, 0.0565, -0.02), Vector3(-1, 0, 0), 72.0, Vector3(-0.36, -0.63, 0.69), GRIP_SLANT, 55.0],
 	"goblin": [Vector3(-0.0041, 0.0662, -0.0273), Vector3(-1, 0, 0), 0.0],
 	"orc": [Vector3(-0.0061, 0.0585, -0.0296), Vector3(-1, 0, 0), 0.0],
 	"skeleton_knight": [Vector3(0.0029, 0.0564, -0.0256), Vector3(-1, 0, 0), 0.0],
 	"troll": [Vector3(0.0159, 0.0674, -0.0165), Vector3(-1, 0, 0), 0.0],
-	"footman": [Vector3(-0.0025, 0.0603, -0.0305), Vector3(-1, 0, 0), 80.0, Vector3(-0.1, -0.66, 0.74), GRIP_SLANT, 55.0],
+	"footman": [Vector3(-0.0025, 0.0603, -0.0305), Vector3(-1, 0, 0), 72.0, Vector3(-0.36, -0.63, 0.69), GRIP_SLANT, 55.0],
 }
 const GRIP_SLANT := deg_to_rad(40.0)
 ## Bow hands (hand_pose.py --left grip): the fist's centre and its thumb side in the LeftHand bone's
