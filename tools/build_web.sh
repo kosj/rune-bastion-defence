@@ -14,6 +14,10 @@ ROOT=$PWD
 GODOT=${GODOT:-godot}
 BUILD_ID=${BUILD_ID:-$(date +%Y%m%d%H%M)-$(git rev-parse --short HEAD 2>/dev/null || echo local)}
 
+# the output folder is not part of the project: without this, the pictures of the previous build were
+# imported as assets by the next one and packed into the game
+mkdir -p build && touch build/.gdignore
+
 echo "== import"
 timeout 1800 $GODOT --headless --path . --import >/dev/null 2>&1 || true
 
