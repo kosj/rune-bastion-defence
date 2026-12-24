@@ -42,6 +42,7 @@ var _base_mat: Material
 var _inst: Node3D
 var _blob := false  # wants a contact shadow in the shared BlobLayer (one draw call for all units)
 var _blob_size := 1.0
+var _run_wrist := 0.0  # and while running
 var _wrist := 0.0  # IdleLife's turn of a sword hand at rest (GRIPS)
 var _blade := []  # [blade axis in the hand bone's space, where it points at rest] (GRIPS)
 var _blade_bone := "RightHand"  # the hand that holds it (a bow: the left)
@@ -343,11 +344,13 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 		# the handle lies across the palm on a slant (index knuckle to heel of the hand), so the
 		# blade leans toward the fingers' direction (the bone's +Y) rather than straight out
 		var thumb: Vector3 = g[1]
-		var up := (thumb * cos(GRIP_SLANT) + Vector3.UP * sin(GRIP_SLANT)).normalized()
+		var slant := float(g[4]) if g.size() > 4 else GRIP_SLANT
+		var up := (thumb * cos(slant) + Vector3.UP * sin(slant)).normalized()
 		var edge := (Vector3.UP - up * up.dot(Vector3.UP)).normalized()
 		w.basis = Basis(edge, up, edge.cross(up)).scaled(Vector3.ONE * s)
 		w.position = (g[0] as Vector3) - up * float(HANDLE[weapon]) * s
 		_wrist = float(g[2])
+		_run_wrist = float(g[5]) if g.size() > 5 else 0.0
 		_blade = [up, g[3] if g.size() > 3 else Vector3.ZERO]
 		if life:
 			_arm_life()
@@ -371,7 +374,8 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 		w.scale = Vector3.ONE * 0.42
 		w.rotation_degrees = SHIELD_ROT
 		# (the soldier's kite shield is flatter and longer than the round ones)
-		w.position = SHIELD_POS + (Vector3(0, -0.02, 0.045) if weapon == "w_fshield" else Vector3.ZERO)
+		# (Aldric's curves the other way: his fingertips came through beside the boss)
+		w.position = SHIELD_POS + ({"w_fshield": Vector3(0, -0.02, 0.045), "w_pshield": Vector3(0, -0.02, 0.04)}.get(weapon, Vector3.ZERO) as Vector3)
 
 ## Weapon hands that tools/pipeline/hand_pose.py closed into a fist ("grip"): where the handle
 ## runs through the fist and which way its thumb side points, in the Hand bone's space (from the
@@ -381,14 +385,14 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 ## thighs; turned over it hung straight down onto his foot. At rest it now points forward and a
 ## little out, the tip about a stride in front of the right foot.
 const GRIPS := {
-	"hero": [Vector3(0.0008, 0.0566, -0.0252), Vector3(-1, 0, 0), -75.0, Vector3(-0.3, -0.8, 0.52)],
+	"hero": [Vector3(0.0009, 0.0518, -0.022), Vector3(-1, 0, 0), 80.0, Vector3(-0.06, -0.62, 0.78), deg_to_rad(15.0), 55.0],
 	"shade": [Vector3(0.0055, 0.0179, -0.0004), Vector3(1, 0, 0), 0.0],
-	"aldric": [Vector3(0.004, 0.0565, -0.02), Vector3(-1, 0, 0), -75.0, Vector3(-0.3, -0.8, 0.52)],
+	"aldric": [Vector3(0.004, 0.0565, -0.02), Vector3(-1, 0, 0), 80.0, Vector3(-0.1, -0.66, 0.74), GRIP_SLANT, 55.0],
 	"goblin": [Vector3(-0.0041, 0.0662, -0.0273), Vector3(-1, 0, 0), 0.0],
 	"orc": [Vector3(-0.0061, 0.0585, -0.0296), Vector3(-1, 0, 0), 0.0],
 	"skeleton_knight": [Vector3(0.0029, 0.0564, -0.0256), Vector3(-1, 0, 0), 0.0],
 	"troll": [Vector3(0.0159, 0.0674, -0.0165), Vector3(-1, 0, 0), 0.0],
-	"footman": [Vector3(-0.0025, 0.0603, -0.0305), Vector3(-1, 0, 0), 0.0, Vector3(-0.32, -0.78, 0.54)],
+	"footman": [Vector3(-0.0025, 0.0603, -0.0305), Vector3(-1, 0, 0), 80.0, Vector3(-0.1, -0.66, 0.74), GRIP_SLANT, 55.0],
 }
 const GRIP_SLANT := deg_to_rad(40.0)
 ## Bow hands (hand_pose.py --left grip): the fist's centre and its thumb side in the LeftHand bone's
@@ -413,6 +417,7 @@ const SHIELD_POS := Vector3(0.0, 0.12, 0.05)
 
 func _arm_life() -> void:
 	life.wrist_twist = _wrist
+	life.run_twist = _run_wrist
 	life.blade_bone = _blade_bone
 	if _blade.size() == 2:
 		life.blade_in_hand = _blade[0]
@@ -431,7 +436,7 @@ func add_idle_life(amount := 1.0) -> void:
 	life.amount = amount
 	_arm_life()
 	skel.add_child(life)
-	life.set_idle(current == "idle")
+	life.set_idle(current == "idle", -1.0, current == "run")
 
 ## Leans the whole body back about the feet (radians): the title's fights give each blow some
 ## weight with it (TitleLife).
@@ -457,7 +462,7 @@ func play(n: String, speed := 1.0, blend := -1.0, restart := false) -> void:
 		return
 	current = n
 	if life:
-		life.set_idle(n == "idle", blend)
+		life.set_idle(n == "idle", blend, n == "run")
 	anim.speed_scale = speed
 	anim.play(n, blend)
 	if restart:

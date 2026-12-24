@@ -29,6 +29,11 @@ var blade_rest := Vector3.ZERO
 var blade_in_hand := Vector3.ZERO
 ## The hand that holds it (Ren's bow is in the left hand).
 var blade_bone := "RightHand"
+## The same turn while the run clip plays: the clip runs with the palm facing back, which swung a
+## sword across the shins at every stride; the thumb side forward carries it beside the leg.
+var run_twist := 0.0
+var running := false
+var _rw := 0.0
 var _ww := -1.0
 var _ww_rate := 7.0   # 1 / the clip's blend time (set_idle): the wrist turns with the blend
 ## Feet that keep their place on the ground while the body turns (the title's defenders): each
@@ -86,10 +91,11 @@ func _bone(n: String) -> int:
 ## Called by CharacterModel.play(), with the clip's blend time. (The wrist used to turn in a
 ## fixed 0.14 s: into a slower blend - the title's fights ease back to idle over 0.25 s - the blade
 ## flipped over while the arm was still in the swing.)
-func set_idle(on: bool, blend := -1.0) -> void:
+func set_idle(on: bool, blend := -1.0, run := false) -> void:
 	want = on
+	running = run and run_twist != 0.0
 	_ww_rate = 1.0 / blend if blend > 0.0 else 7.0
-	if on:
+	if on or running:
 		active = true
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -102,16 +108,20 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _ww < 0.0:
 		_ww = 1.0 if want else 0.0
 	_ww = move_toward(_ww, 1.0 if want else 0.0, delta * _ww_rate)
-	if wrist_twist != 0.0 and _ww > 0.0:
-		var hb := _bone(blade_bone)
-		if hb >= 0:
-			var hy := sk.get_bone_global_pose(hb).basis.y.normalized()  # along the forearm
-			_rot(sk, blade_bone, hy, deg_to_rad(wrist_twist) * _ww)
+	_rw = move_toward(_rw, 1.0 if running else 0.0, delta * _ww_rate)
+	var twist := wrist_twist * _ww + run_twist * _rw
+	if twist != 0.0:
+		# half in the forearm, half in the wrist, as an arm turns: all of it in the wrist wrung the
+		# cuff against the vambrace
+		for n in [blade_bone.replace("Hand", "ForeArm"), blade_bone]:
+			var hb := _bone(n)
+			if hb >= 0:
+				_rot(sk, n, sk.get_bone_global_pose(hb).basis.y.normalized(), deg_to_rad(twist) * 0.5)
 	if not want:
 		_pins.clear()
 	if _w <= 0.0:
 		_aim_blade(sk)
-		if _ww <= 0.0:
+		if _ww <= 0.0 and _rw <= 0.0 and not running:
 			active = false
 		return
 	_t += delta

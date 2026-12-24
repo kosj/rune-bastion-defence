@@ -19,8 +19,17 @@ hand mesh itself, in the bind pose, where it is skinned rigidly to the Hand bone
 Positions, normals and tangents are rewritten in place in the GLB's buffer; nothing else changes
 (skin, weights, UVs, animations, materials, textures stay byte-identical).
 
-usage: hand_pose.py IN.glb OUT.glb [--left relaxed|grip|none] [--right relaxed|grip|none]
-                    [--plot debug.png]
+  - "wrap:<radius>[:<slant>]": the fingers roll round a handle of that radius (model units; slant =
+    degrees the handle leans toward the fingers, default 15) and the thumb closes from the other
+    side. "grip" curls by fixed angles, whatever the hand holds: round a thick handle Kael's fingers
+    went into it and only their tips came out again. Give it the radius of the handle he holds, and
+    copy the logged centre and slant into character_model.gd GRIPS.
+
+A hand can only be posed once. To pose one again, --from RAW.glb takes the hands from the character
+as VARCO delivered it (any one of its animation downloads) first.
+
+usage: hand_pose.py IN.glb OUT.glb [--left relaxed|grip|wrap:r[:slant]|none] [--right ...]
+                    [--from RAW.glb] [--plot debug.png]
 """
 import heapq
 import json
@@ -38,6 +47,8 @@ STYLES = {
 # share of the curl at the base knuckle, the middle joint and the last joint, and where along the
 # finger (0 = knuckle line, 1 = fingertip) those joints are
 JOINTS = [(0.0, 0.47), (0.45, 0.38), (0.74, 0.15)]
+FLESH = 0.75  # "wrap": the soft inner side gives this much of the finger's half thickness
+THUMB_AT = 0.95  # "wrap": the thumb's place along the handle (1 = level with the index finger's outer side)
 KNUCKLE = 0.43  # knuckle line, as a fraction of the hand's length from the wrist joint
 
 CT = {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8}
@@ -164,7 +175,12 @@ def components(verts, P, tris):
 
 
 def pose_hand(P, N, T, J, W, tris, joint, bind, style, log):
-    st = STYLES[style]
+    wrap = style.startswith("wrap")
+    if wrap:
+        part = style.split(":")
+        rad = float(part[1])
+        slant = np.radians(float(part[2]) if len(part) > 2 else 15.0)
+    st = STYLES["grip" if wrap else style]
     hw = (W * (J == joint)).sum(1)
     O = bind[:3, 3]
     near = np.linalg.norm(P - O, axis=1) < 0.2  # (some outfits weight far-off parts to the hand)
@@ -175,7 +191,7 @@ def pose_hand(P, N, T, J, W, tris, joint, bind, style, log):
     b = np.cross(n, a)
     s = (P - O) @ a
     L = s[core].max()
-    sk = KNUCKLE * L
+    sk = (KNUCKLE - 0.05 if wrap else KNUCKLE) * L  # (a fist folds from the knuckles themselves)
     # the thumb tip is the small prong past the knuckle line; it sets which side is the thumb's
     comps = components(core[s[core] > 0.45 * L], P, tris)
     tips = [c for c in comps[1:] if len(c) < 0.4 * len(comps[0])]
@@ -235,6 +251,26 @@ def pose_hand(P, N, T, J, W, tris, joint, bind, style, log):
         ch -= np.sin(ph) * (u / steps) * Lf
     phi = theta * curl(u)
     d = h[idx] - hc
+    if wrap:
+        # the middle line of the fingers (they droop a little in the bind pose) and their thickness
+        fs, fh = s[fing], h[fing]
+        bins = np.linspace(sk, fs.max(), 7)
+        mid = [(0.5 * (p + q), 0.5 * sum(np.percentile(fh[(fs >= p) & (fs < q)], (6, 94)))) for p, q in zip(bins, bins[1:])]
+        thick = np.median([np.subtract(*np.percentile(fh[(fs >= p) & (fs < q)], (94, 6))) for p, q in zip(bins, bins[1:])])
+        line = np.interp(s[idx], [m_[0] for m_ in mid], [m_[1] for m_ in mid])
+        hc = float(mid[0][1])
+        d = h[idx] - line
+        # out along the hand to the handle, then round it: the handle leans, so the index finger
+        # meets it further out than the little finger
+        half = 0.5 * thick * FLESH
+        rr = rad + half
+        out = np.maximum(w[idx] - wmin, 0.0) * (1.0 - st["together"]) * np.tan(slant)
+        arc = np.maximum(s[idx] - sk - out, 0.0)
+        phi = arc / rr
+        cs = np.minimum(s[idx] - sk, out) + rr * np.sin(phi)
+        ch = -rr * (1.0 - np.cos(phi))
+        d = np.maximum(d, -half)  # (a rounded fingertip stays off the handle)
+        log("  finger thickness %.4f, wrapped round r=%.4f by %.0f deg at most" % (thick, rad, np.degrees(phi.max())))
     s_new = sk + cs + d * np.sin(phi)
     h_new = hc + ch + d * np.cos(phi)
     w_new = wc + (w[idx] - wc) * (1.0 - st["together"] * smooth(u * 2.0))
@@ -249,6 +285,11 @@ def pose_hand(P, N, T, J, W, tris, joint, bind, style, log):
     newN[idx] = N[idx] * (1 - m) + Rn * m
     newT[idx, :3] = T[idx, :3] * (1 - m) + Rt * m
 
+    # where the middle of the handle runs: across the hand at its mid-width
+    if wrap:
+        s_mid = sk + 0.5 * (wmax - wmin) * (1.0 - st["together"]) * np.tan(slant)
+        hole = O + a * s_mid + n * (hc - rr) + b * wc
+        hdir = b * np.cos(slant) + a * np.sin(slant)
     # thumb: about its root, into the palm and toward the index finger
     th = verts[mt[verts] > 0.001]
     root_band = verts[(g / reach > 0.68) & (g / reach < 0.85)]
@@ -263,6 +304,15 @@ def pose_hand(P, N, T, J, W, tris, joint, bind, style, log):
     in_axis /= np.linalg.norm(in_axis)
     Ri = rot(in_axis, np.radians(st["thumb_in"]) * k)   # toward the fingers' direction
     Rth = np.einsum("nij,njk->nik", Ri, Rf)
+    if wrap:
+        # it closes from the other side: its tip under the handle, level with the index finger
+        at = 0.5 * (wmax - wmin) * (1.0 - st["together"]) * THUMB_AT / np.cos(slant)
+        goal = hole + hdir * at - n * (rad + 0.45 * thick)
+        v0, v1 = P[tip].mean(0) - root, goal - root
+        ax = np.cross(v0, v1)
+        ang = np.arctan2(np.linalg.norm(ax), v0 @ v1)
+        Rth = rot(ax / max(np.linalg.norm(ax), 1e-9), ang * k)
+        log("  thumb turned %.0f deg" % np.degrees(ang))
     newP[th] = root + np.einsum("nij,nj->ni", Rth, newP[th] - root)
     newN[th] = np.einsum("nij,nj->ni", Rth, newN[th])
     newT[th, :3] = np.einsum("nij,nj->ni", Rth, newT[th, :3])
@@ -271,17 +321,56 @@ def pose_hand(P, N, T, J, W, tris, joint, bind, style, log):
     newT[verts, :3] /= np.where(tl > 0, tl, 1)
     # where a fist holds a handle: just past the knuckle line, under the palm, mid-width; the
     # handle runs across the hand (along b); in the Hand bone's own space for the weapon attachment
-    hole = O + a * (sk + 0.06 * L) + n * (hc - 0.022 * L / 0.104) + b * wc
+    if not wrap:
+        hole = O + a * (sk + 0.06 * L) + n * (hc - 0.022 * L / 0.104) + b * wc
     inv = np.linalg.inv(bind)
     grip = dict(pos=(inv @ np.append(hole, 1.0))[:3], thumb_axis=inv[:3, :3] @ b)
     log("  grip centre (bone space) %s, toward the thumb %s" % (np.round(grip["pos"], 4), np.round(grip["thumb_axis"], 3)))
+    if wrap:
+        log("  handle slant %.0f deg" % np.degrees(slant))
     return newP, newN, newT, dict(verts=verts, mt=mt, fing=fing, O=O, a=a, n=n, b=b, grip=grip)
+
+
+def unpose(path, P, N, T, J, W, uv, tris, names):
+    """The hands of the character as delivered (path), put back into a merged and posed one. The
+    vertices are found by their texture coordinates, which nothing in the pipeline changes."""
+    r = GLB(path)
+    at = r.j["meshes"][0]["primitives"][0]["attributes"]
+    P0, N0, uv0 = (r.read(at[k]).astype(np.float64) for k in ("POSITION", "NORMAL", "TEXCOORD_0"))
+    J0, W0 = r.read(at["JOINTS_0"]), r.read(at["WEIGHTS_0"])
+    names0 = [r.j["nodes"][k]["name"] for k in r.j["skins"][0]["joints"]]
+    P, N, T = P.copy(), N.copy(), T.copy()
+    for side in ("LeftHand", "RightHand"):
+        v = np.where((W * (J == names.index(side))).sum(1) > 0.0)[0]
+        v0 = np.where((W0 * (J0 == names0.index(side))).sum(1) > 0.0)[0]
+        # (a few corners share a texture coordinate: the nearest normal of those decides)
+        for i in v:
+            c = v0[np.abs(uv0[v0] - uv[i]).max(1) < 1e-5]
+            assert len(c), "vertex without a counterpart in %s" % path
+            j = c[np.argmin(((P0[c] - P[i]) ** 2).sum(1))]
+            P[i], N[i] = P0[j], N0[j]
+        # tangents of the open hand, from its texture coordinates
+        inv = np.zeros(len(P), bool)
+        inv[v] = True
+        acc = np.zeros_like(P)
+        for t in tris[inv[tris].any(1)]:
+            e1, e2 = P[t[1]] - P[t[0]], P[t[2]] - P[t[0]]
+            d1, d2 = uv[t[1]] - uv[t[0]], uv[t[2]] - uv[t[0]]
+            det = d1[0] * d2[1] - d2[0] * d1[1]
+            if abs(det) > 1e-14:
+                acc[t] += (e1 * d2[1] - e2 * d1[1]) * np.sign(det)
+        tt = acc[v] - N[v] * (acc[v] * N[v]).sum(1, keepdims=True)
+        ln = np.linalg.norm(tt, axis=1, keepdims=True)
+        ok = ln[:, 0] > 1e-12
+        T[v[ok], :3] = tt[ok] / ln[ok]
+        print("  %s: %d vertices back as delivered" % (side, len(v)))
+    return P, N, T
 
 
 def main():
     args = sys.argv[1:]
     src, dst = args[0], args[1]
-    opts = {"--left": "relaxed", "--right": "relaxed", "--plot": None}
+    opts = {"--left": "relaxed", "--right": "relaxed", "--plot": None, "--from": None}
     for i in range(2, len(args), 2):
         opts[args[i]] = args[i + 1]
     g = GLB(src)
@@ -296,6 +385,8 @@ def main():
     skin = g.j["skins"][0]
     names = [g.j["nodes"][k]["name"] for k in skin["joints"]]
     ibm = g.read(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(np.float64)
+    if opts["--from"]:
+        P, N, T = unpose(opts["--from"], P, N, T, J, W, g.read(at["TEXCOORD_0"]), tris, names)
     dbg = {}
     for side, key in (("LeftHand", "--left"), ("RightHand", "--right")):
         style = opts[key]
