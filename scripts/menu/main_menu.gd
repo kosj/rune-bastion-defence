@@ -340,6 +340,8 @@ func _build_world() -> void:
 			continue
 		if ground.path_dist(pos.x, pos.z) < 3.2:
 			continue  # (not in the road)
+		if _near_building(ground, pos, 2.4):
+			continue  # (a bough grew through the mage tower)
 		pos.y = ground.height_at(pos.x, pos.z) - 0.05
 		if i < 5:
 			if not await _step(): return
@@ -349,17 +351,20 @@ func _build_world() -> void:
 		tr.scale = Vector3.ONE * rng.randf_range(0.8, 1.3)
 		add_child(tr)
 	_add_forest(ground, rng)
+	var small: Array[Vector3] = []
 	for i in 12:
 		if i < 3:
 			if not await _step(): return
 		var b2 := Assets.instance(["bush", "flowers", "lamp"][i % 3])
 		var a2 := rng.randf() * TAU
 		b2.position = Vector3(cos(a2), 0, sin(a2)) * rng.randf_range(3.5, 9.0)
-		# off the roads: a lamp stood in the middle of one
+		# off the roads (a lamp stood in the middle of one), clear of the towers and of each other
 		for k in 8:
-			if ground.path_dist(b2.position.x, b2.position.z) >= 2.7:
+			var p2 := b2.position
+			if ground.path_dist(p2.x, p2.z) >= 2.7 and not _near_building(ground, p2, 0.8) and not small.any(func(o: Vector3): return o.distance_to(p2) < 2.4):
 				break
 			b2.position = (b2.position - Vector3(0, 0, 0.4)) * 1.12 + Vector3(-0.5 if b2.position.x < 1.0 else 0.5, 0, 0)
+		small.append(b2.position)
 		b2.rotation.y = rng.randf() * TAU
 		add_child(b2)
 	var amb := FX.new()
@@ -417,6 +422,13 @@ func _build_world() -> void:
 	add_child(cam)
 	_life.armed = true
 
+## Within `room` metres of the castle's or a tower's footprint (Terrain.keepout: x, z, radius).
+func _near_building(ground: Terrain, p: Vector3, room: float) -> bool:
+	for k: Vector3 in ground.keepout:
+		if Vector2(k.x, k.y).distance_to(Vector2(p.x, p.z)) < k.z + room:
+			return true
+	return false
+
 ## A wood behind the castle and down both sides: the island ended in a bare edge against the sky.
 ## MultiMeshes in cells (as on the battle maps); seen from 20 m and more, so the coarser
 ## automatic LODs do (FOREST_LOD), about the triangles of two towers in all.
@@ -428,7 +440,7 @@ func _add_forest(ground: Terrain, rng: RandomNumberGenerator) -> void:
 		var r := rng.randf_range(16.5, 33.0)
 		var x := cos(a) * r * 1.25
 		var z := sin(a) * r * 0.8 - 2.0
-		if ground.path_dist(x, z) < 3.4 or Vector2(x, z).distance_to(Vector2(-2, -9)) < 7.5:
+		if ground.path_dist(x, z) < 3.4 or _near_building(ground, Vector3(x, 0, z), 2.4):
 			continue
 		var s := rng.randf_range(0.9, 1.5)
 		var m := "tree_pine_v" if rng.randf() < 0.62 else "tree_round_v"
