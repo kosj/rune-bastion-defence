@@ -109,7 +109,7 @@
 재능 포인트 %d	Talent points %d
 2번째 지역 클리어 시 해금	Unlocks after region 2
 출전 중	Selected
-이 영웅으로 출전	Choose this hero
+선택	Choose
 재능	Talents
 재능 · %s	Talents · %s
 등급 %d  ·  재능 포인트 %d	Rank %d  ·  talent points %d
@@ -299,6 +299,7 @@ Esc 일시 정지   Space 다음 웨이브   F 배속   1, 2 주문   H 영웅  
 5초 동안 결계를 펼쳐 안에 든 적을 느리게 하고 계속 마법 피해를 줍니다.	Raises a ward for 5 seconds that slows the enemies inside and keeps burning them with magic.
 일직선으로 날아가며 맞는 적 모두에게 방어를 무시하는 큰 피해를 줍니다.	Flies in a straight line, dealing heavy armor-ignoring damage to every enemy it passes.
 전투 Lv%d부터 · 재사용 %d초	From battle Lv%d · %ds cooldown
+전투 Lv%d부터	From Lv%d
 고블린 투창병	Goblin Spear-Thrower
 멈춰 서서 병사에게 투창을 던짐 → 병사를 붙여 막거나 궁수로 먼저 처치	Stops to throw javelins at soldiers → close in with soldiers or shoot it first with archers
 그림자 도적	Shadow Rogue

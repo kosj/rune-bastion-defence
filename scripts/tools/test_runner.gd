@@ -233,6 +233,13 @@ func _process(delta: float) -> void:
 			return
 	if has_meta("warm_busy"):
 		return  # as in the game: nothing happens behind the loading fade
+	if args.get("skip3d", "0") == "1":
+		# skip3d=1 (menu screens): the 3D scene is only drawn just before a picture is taken. Without
+		# a GPU a title frame takes seconds, and a sheet's picture needs the scene only once
+		var near := false
+		for s: float in _shots_at:
+			near = near or t >= s - 0.5
+		get_viewport().disable_3d = not near or (_menu != null and _menu._select != null)
 	if args.has("herocam") and LevelMain.I and LevelMain.I.hero:
 		# herocam=<zoom>: keep the camera on the hero (idle / animation review with --write-movie)
 		var rig := LevelMain.I.cam_rig
@@ -1366,7 +1373,7 @@ func _shot() -> void:
 	var p := "%s/%s_%02d.png" % [dir, args.get("tag", "shot"), shot_i]
 	shot_i += 1
 	img.save_png(p)
-	print("SHOT ", p)
+	print("SHOT %s prims=%dk draws=%d" % [p, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))])
 	if args.has("texab") and not has_meta("texab_done"):
 		set_meta("texab_done", true)
 		await _texab(p)

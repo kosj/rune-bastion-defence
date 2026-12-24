@@ -225,6 +225,10 @@ func apply_quality() -> void:
 		res_guard = ResGuard.new()
 		add_child(res_guard)
 	res_guard.reset()
+	# sun shadows: the project's default (quality 1) takes one sample, so every shadow edge on the
+	# ground was a staircase. The high setting blurs it over 13 taps on the full 4096 map
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if high_quality else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	RenderingServer.directional_shadow_atlas_set_size(4096 if high_quality else (1024 if is_mobile else 2048), true)
 	# automatic mesh LOD: on the low setting accept ~4 px of simplification error (phones, small screens)
 	vp.mesh_lod_threshold = 1.0 if high_quality else 4.0
 	get_tree().call_group("unit_shadow", "refresh_shadow")

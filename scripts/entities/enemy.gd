@@ -99,18 +99,10 @@ func setup(p_type: String, p_path: LanePath, hp_mult: float) -> void:
 	lane = randf_range(-0.85, 0.85) if not boss else 0.0
 	if flying:
 		lane = randf_range(-1.6, 1.6)
-	var weapon := ""
-	match d["model"]:
-		"goblin": weapon = "w_dagger" if type in ["goblin", "rogue"] else ("p_arrow" if type == "spear" else "")
-		"shade": weapon = "w_dagger"
-		"skeleton_knight": weapon = "w_sword" if type == "skeleton_knight" else "w_dagger"
-		"lich": weapon = ""
-		"orc": weapon = "w_axe+w_shield" if type == "shield" else "w_axe"
-		"troll": weapon = "w_club"
 	model = CharacterModel.new()
 	model.ground_blob = not flying
 	add_child(model)
-	model.setup(d["model"], sc, d.get("tint", Color.WHITE), weapon)
+	model.setup(d["model"], sc, d.get("tint", Color.WHITE), weapon_of(type))
 	if type == "shaman":
 		var staff := Assets.instance_glow("shaman_crystal", 1.3)
 		staff.scale = Vector3.ONE * 0.42
@@ -153,9 +145,23 @@ func setup(p_type: String, p_path: LanePath, hp_mult: float) -> void:
 	# needs about 0.45: at the old 1.64 its paws slid 3.7 times faster than the ground and the legs
 	# churned in place
 	_anim_base = float(d.get("anim_k", 1.0 / sc * 1.7))
-	model.play("run", clampf(speed * _anim_base, 0.5, 2.6))
+	model.play("run", run_rate(d, speed))
 	_update_transform(0.0)
 	_prev = global_position
+
+## What an enemy carries (battle and the bestiary's 3D view).
+static func weapon_of(t: String) -> String:
+	match DB.ENEMIES[t]["model"]:
+		"goblin": return "w_dagger" if t in ["goblin", "rogue"] else ("p_arrow" if t == "spear" else "")
+		"shade": return "w_dagger"
+		"skeleton_knight": return "w_sword" if t == "skeleton_knight" else "w_dagger"
+		"orc": return "w_axe+w_shield" if t == "shield" else "w_axe"
+		"troll": return "w_club"
+	return ""
+
+## Playback rate of the run clip at walking speed `spd` (see _anim_base).
+static func run_rate(def: Dictionary, spd: float) -> float:
+	return clampf(spd * float(def.get("anim_k", 1.0 / float(def["scale"]) * 1.7)), 0.5, 2.6)
 
 func world_pos() -> Vector3:
 	return global_position

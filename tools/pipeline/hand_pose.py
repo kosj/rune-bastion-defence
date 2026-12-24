@@ -180,6 +180,22 @@ def pose_hand(P, N, T, J, W, tris, joint, bind, style, log):
     comps = components(core[s[core] > 0.45 * L], P, tris)
     tips = [c for c in comps[1:] if len(c) < 0.4 * len(comps[0])]
     if not tips:
+        # a short thumb that ends before the cut (orc, skeleton) or one that parts from the hand only
+        # further out (troll): try other cuts, and take a piece that lies wholly to one side
+        for cut in (0.3, 0.35, 0.55, 0.6, 0.65):
+            comps = components(core[s[core] > cut * L], P, tris)
+            side = (P - O) @ b
+            rest = side[comps[0]]
+            for c in comps[1:]:
+                apart = side[c].min() > rest.max() or side[c].max() < rest.min()
+                # (the orc's spread fingers reach out as far as his short thumb: outermost and
+                # ending by the knuckles is enough there)
+                outer = s[c].max() < 0.5 * L and (side[c].max() > rest.max() + 0.05 * L or side[c].min() < rest.min() - 0.05 * L)
+                if len(c) >= 5 and s[c].max() < 0.8 * L and (apart or outer):
+                    tips.append(c)
+            if tips:
+                break
+    if not tips:
         raise SystemExit("no thumb tip found")
     tip = max(tips, key=len)
     if (P[tip] - O).mean(0) @ b < 0:

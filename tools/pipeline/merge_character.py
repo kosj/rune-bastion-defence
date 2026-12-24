@@ -1,7 +1,10 @@
 """Merge VARCO per-animation GLBs into one GLB with multiple named animations, downscale textures.
 blender -b -P merge_character.py -- OUT.glb TEX_SIZE name1=file1 name2=file2 ...
-(first entry is the base mesh/armature). With a single static file it just downsizes textures."""
+(first entry is the base mesh/armature). With a single static file it just downsizes textures.
+Environment: TRIS=<n> reduces the body (reduce_body), CUT=<box> removes something the generator made
+up (cut_box), ALBEDO_SHIFT=<...> nudges one colour family, CENTER=0 keeps the hips where they are."""
 import bpy, sys, os
+from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 out = argv[0]
@@ -62,6 +65,135 @@ for img in list(bpy.data.images):
 for mat in list(bpy.data.materials):
     if mat.users == 0:
         bpy.data.materials.remove(mat)
+
+TRIS = int(os.environ.get("TRIS", 0))
+
+
+def reduce_body(o, tris):
+    """TRIS=<n>: collapse a high-poly skinned body (VARCO gives the cleanest surface at 40k) to the
+    game budget. Three things keep the result close to the source: the UV seams are welded first (a
+    split mesh lets both sides of every seam drift apart: cracks), vertex groups and UVs are carried
+    by the collapse itself, and the source's smooth normals are copied back onto the low mesh, so
+    its normal map still fits. Asking VARCO for a 6k mesh instead gave faceted faces and boots."""
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+
+    def count(m):
+        m.calc_loop_triangles()
+        return len(m.loop_triangles)
+    t0 = count(o.data)
+    if t0 <= tris:
+        return
+    high = o.copy()
+    high.data = o.data.copy()
+    high.name = "High"
+    bpy.context.scene.collection.objects.link(high)
+    high.modifiers.clear()
+    mods = [(m.type, m.object) for m in o.modifiers if m.type == "ARMATURE"]
+    o.modifiers.clear()
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    if o.data.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4 * max(o.dimensions))
+    # (loose crumbs of the generator: a few triangles that float beside the body)
+    seen = set()
+    drop = []
+    for v0 in bm.verts:
+        if v0 in seen:
+            continue
+        isl, todo = [], [v0]
+        seen.add(v0)
+        while todo:
+            v = todo.pop()
+            isl.append(v)
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if w not in seen:
+                    seen.add(w)
+                    todo.append(w)
+        if len(isl) < 12:
+            drop += isl
+    bmesh.ops.delete(bm, geom=drop, context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+    mod = o.modifiers.new("dec", "DECIMATE")
+    mod.ratio = tris / count(o.data)
+    bpy.ops.object.modifier_apply(modifier="dec")
+    bpy.ops.object.shade_smooth()
+    # per vertex, not per corner: corner normals that differ by a hair split nearly every vertex
+    high.data.calc_loop_triangles()
+    hn = [v.normal.copy() for v in high.data.vertices]
+    tris_h = [tuple(t.vertices) for t in high.data.loop_triangles]
+    bvh = BVHTree.FromPolygons([v.co for v in high.data.vertices], tris_h)
+    nrm = []
+    for v in o.data.vertices:
+        n0 = v.normal
+        best = None
+        for co, fn, i, d in bvh.find_nearest_range(v.co, 0.012 * max(o.dimensions)) or []:
+            # (thin cloth: the other side is as near, but faces away)
+            if fn.dot(n0) > 0.2 and (best is None or d < best[1]):
+                best = (i, d, co)
+        if best is None:
+            nrm.append(n0.copy())
+            continue
+        ids = tris_h[best[0]]
+        n = sum((hn[k] / ((best[2] - high.data.vertices[k].co).length + 1e-6) for k in ids), Vector())
+        nrm.append(n.normalized())
+    o.data.normals_split_custom_set_from_vertices(nrm)
+    for _, target in mods:
+        am = o.modifiers.new("Armature", "ARMATURE")
+        am.object = target
+    bpy.data.objects.remove(high, do_unlink=True)
+    print("REDUCED", t0, "->", count(o.data), "dropped crumbs", len(drop))
+
+
+def cut_box(o, box):
+    """CUT=x0,x1,y0,y1,z0,z1 (bind pose, Blender axes): delete what lies in the box and close the
+    hole. For things the generator made up, like the pole that grew out of the goblin's belt."""
+    import bmesh
+    x0, x1, y0, y1, z0, z1 = box
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4 * max(o.dimensions))
+    vs = {v for v in bm.verts if x0 <= v.co.x <= x1 and y0 <= v.co.y <= y1 and z0 <= v.co.z <= z1}
+    rim = {e for v in vs for f in v.link_faces for e in f.edges if not any(w in vs for w in e.verts)}
+    bmesh.ops.delete(bm, geom=list(vs), context="VERTS")
+    rim = [e for e in rim if e.is_valid and len(e.link_faces) < 2]
+    r = bmesh.ops.holes_fill(bm, edges=rim, sides=0)
+    # (tangents are only computed for triangles and quads)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(o.data)
+    n = len(vs)
+    bm.free()
+    print("CUT", n, "vertices, capped with", len(r["faces"]), "faces")
+
+
+if arm is not None:
+    # the generator centres the bounding box, so a staff or a pole on one side pushes the body off
+    # the origin, and in the game he would turn about a point beside him: hips back over the origin
+    hip = next((arm.data.bones[n] for n in ("Hips", "hips", "Root") if n in arm.data.bones), arm.data.bones[0])
+    off = hip.head_local.copy()
+    if (off.x ** 2 + off.y ** 2) ** 0.5 > 0.03 and os.environ.get("CENTER", "0" if not TRIS else "1") == "1":
+        T = Matrix.Translation((-off.x, -off.y, 0))
+        arm.data.transform(T)
+        for m in meshes:
+            m.data.transform(T)
+        print("CENTRED by", round(-off.x, 3), round(-off.y, 3))
+if os.environ.get("CUT"):
+    for m in meshes:
+        cut_box(m, [float(v) for v in os.environ["CUT"].split(",")])
+
+if TRIS:
+    if arm is not None:
+        arm.data.pose_position = "REST"
+    for m in meshes:
+        reduce_body(m, TRIS)
+    if arm is not None:
+        arm.data.pose_position = "POSE"
 
 TRIM = {"attack": (0.62, 0.42)}  # seconds before/after the fastest hand movement
 
@@ -130,12 +262,36 @@ ORM_PX = int(os.environ.get("ORM_PX", 256))
 if arm is not None:
     arm.data.pose_position = "REST"
 body = [o for o in bpy.data.objects if o.type == "MESH"]
-from mathutils import Vector  # noqa: E402
 _zs = [(o.matrix_world @ Vector(c)).z for o in body for c in o.bound_box]
 hgt = (max(_zs) - min(_zs)) if _zs else 1.0
 ao_img = tex_roles.bake_ao(body, 512, hgt * 0.15) if body else None
 if arm is not None:
     arm.data.pose_position = "POSE"
+if os.environ.get("ALBEDO_SHIFT"):
+    # hue_lo,hue_hi,turn,saturation x,value x (degrees): nudge one colour family back to the palette the
+    # game had (the regenerated goblin's skin came out lemon yellow; the rest of him was right)
+    import numpy as np
+    lo, hi, turn, ks, kv = (float(v) for v in os.environ["ALBEDO_SHIFT"].split(","))
+    for o in body:
+        for sl in o.material_slots:
+            node = tex_roles.material_roles(sl.material).get("albedo") if sl.material else None
+            if node is None or node.image is None:
+                continue
+            img = node.image
+            px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+            r, g, b = px[:, 0], px[:, 1], px[:, 2]
+            mx, mn = px[:, :3].max(1), px[:, :3].min(1)
+            d = mx - mn + 1e-6
+            h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+            sat = d / (mx + 1e-6)
+            w = np.clip((h - lo) / 6, 0, 1) * np.clip((hi - h) / 6, 0, 1) * np.clip((sat - 0.35) / 0.2, 0, 1)
+            h2, s2, v2 = (h + turn * w) % 360, sat * (1 + (ks - 1) * w), mx * (1 + (kv - 1) * w)
+            k = [(n + h2 / 60) % 6 for n in (5, 3, 1)]
+            for c in range(3):
+                px[:, c] = v2 - v2 * s2 * np.clip(np.minimum(k[c], 4 - k[c]), 0, 1)
+            img.pixels.foreach_set(px.ravel())
+            img.update()
+            print("ALBEDO_SHIFT", img.name, "%.2f of the texels" % float((w > 0.5).mean()))
 tex_roles.finalize_images({"albedo": tex_size, "normal": NORMAL_PX, "orm": ORM_PX}, ao=ao_img)
 
 print("ACTIONS:", [a.name for a in actions], "IMAGES:", [(i.name, tuple(i.size)) for i in bpy.data.images])

@@ -10,9 +10,10 @@ class_name PackChunks
 ##                               Japanese font (English shows until it is here)
 ##   stage1 index_stage1.pck     the first battle (level 1 with Kael): terrain, effects, props,
 ##                               castle, portal, level-1 towers and their crews, its enemies
-##   towers index_towers.pck     tower levels 2-3 (upgrades) and the troll: completes the 3D title
+##   towers index_towers.pck     tower levels 2-3 (upgrades), the troll and his club: completes the
+##                               3D title
 ##   world  index_world.pck      everything else: later enemies (and the shieldbearer's shield),
-##                               bosses, the other heroes (Aldric with his title picture: the menu
+##                               the river maps' bridge, bosses, the other heroes (Aldric with his title picture: the menu
 ##                               chunk is at its cap; the title shows Kael's picture until then)
 ##
 ## Rules (checked by tools/split_pck.py and tools/check_chunks.sh):
@@ -46,7 +47,8 @@ const DATA := {
 		"towers": [
 			"assets/models/archer_2*", "assets/models/archer_3*", "assets/models/mage_2*",
 			"assets/models/mage_3*", "assets/models/barracks_2*", "assets/models/barracks_3*",
-			"assets/models/artillery_2*", "assets/models/artillery_3*", "assets/characters/troll*"
+			"assets/models/artillery_2*", "assets/models/artillery_3*", "assets/characters/troll*",
+			"assets/models/w_club*"
 		],
 		"world": [
 			"assets/characters/lich*", "assets/characters/sera*", "assets/characters/ranger*",
@@ -54,6 +56,7 @@ const DATA := {
 			"assets/characters/sapper*", "assets/characters/shade*", "assets/models/w_shield*",
 			"assets/characters/bat*", "assets/characters/wyvern*", "assets/characters/aldric*",
 			"assets/models/w_hammer*", "assets/models/w_pshield*", "assets/ui/backdrop/menu_aldric.*",
+			"assets/models/bridge*",
 			"assets/audio/music/battle_dark.*", "assets/audio/music/battle_river.*",
 			"assets/audio/music/battle_night.*", "assets/audio/music/boss.*"
 		]

@@ -232,77 +232,69 @@ func _step() -> bool:
 	return is_inside_tree() and not Game._busy
 
 func _build_world() -> void:
+	# late afternoon, clear air: a deep blue overhead that the white towers and the logo stand out
+	# from, warm light low on the horizon. (It was a brown dusk under a dark veil: the painted
+	# store picture promised a bright kingdom and the title showed a murky one.)
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.22, 0.3, 0.6)
-	sm.sky_horizon_color = Color(1.0, 0.72, 0.5)
-	sm.ground_horizon_color = Color(0.6, 0.45, 0.4)
-	sm.ground_bottom_color = Color(0.15, 0.12, 0.14)
-	# (a lower curve brings the blue down toward the horizon: the camera looks almost level, and
-	# the sky behind the castle was one flat peach)
-	sm.sky_curve = 0.07
+	sm.sky_top_color = Color(0.12, 0.38, 0.8)
+	sm.sky_horizon_color = Color(0.98, 0.86, 0.72)
+	sm.ground_horizon_color = Color(0.62, 0.58, 0.46)
+	sm.ground_bottom_color = Color(0.2, 0.22, 0.18)
+	# (a low curve brings the blue down toward the horizon: the camera looks almost level)
+	sm.sky_curve = 0.09
 	sky.sky_material = sm
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.8
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 2.0
-	env.tonemap_exposure = 1.06
+	env.tonemap_exposure = 0.93
 	env.glow_enabled = true
-	# (softer than it was: with the camera this close, the mage's bolt and the lamps bloomed into
-	# wide pale halos)
-	env.glow_intensity = 0.65
-	env.glow_hdr_threshold = 1.3
+	# (soft: with the camera this close, the mage's bolt and the lamps bloomed into wide pale halos)
+	env.glow_intensity = 0.55
+	env.glow_hdr_threshold = 1.35
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.95, 0.7, 0.55)
-	env.fog_density = 0.006
+	env.fog_light_color = Color(0.86, 0.82, 0.8)
+	env.fog_density = 0.0036
+	env.fog_sky_affect = 0.15
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.15
+	env.adjustment_saturation = 1.16
+	env.adjustment_contrast = 1.1
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.8, 0.6)
-	sun.light_energy = 1.3
-	sun.rotation_degrees = Vector3(-32, 28, 0)
+	sun.light_color = Color(1.0, 0.86, 0.66)
+	sun.light_energy = 1.4
+	sun.rotation_degrees = Vector3(-36, 34, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 40
 	# (the trees behind the camera throw their shadows across the foreground: full black, they
 	# read as holes in the ground)
 	sun.shadow_opacity = 0.8
 	add_child(sun)
+	# a cool light from behind draws an edge round the hero and the soldiers
+	var rim := DirectionalLight3D.new()
+	rim.light_color = Color(0.62, 0.78, 1.0)
+	rim.light_energy = 0.55
+	rim.light_specular = 1.5
+	rim.rotation_degrees = Vector3(-24, 205, 0)
+	add_child(rim)
 	_add_clouds()
-	# ground island
-	var ground := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 16
-	cm.bottom_radius = 13
-	cm.height = 2.0
-	cm.radial_segments = 48
-	ground.mesh = cm
-	var gm := StandardMaterial3D.new()
-	gm.albedo_texture = Assets.tex_path("res://assets/textures/terrain_grass.png")
-	gm.uv1_triplanar = true
-	gm.uv1_scale = Vector3(0.2, 0.2, 0.2)
-	gm.roughness = 1.0
-	ground.material_override = gm
-	ground.position.y = -1.0
+	# the ground of the battle maps: a road worn into the grass from the castle gate past the hero,
+	# and a side road, instead of a flat strip of dirt laid on a disc
+	var ground := Terrain.new()
 	add_child(ground)
-	var path := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(3.4, 30)
-	path.mesh = pm
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_texture = Assets.tex_path("res://assets/textures/terrain_dirt.png")
-	pmat.uv1_triplanar = true
-	pmat.uv1_scale = Vector3(0.22, 0.22, 0.22)
-	pmat.roughness = 1.0
-	path.material_override = pmat
-	path.position = Vector3(0, 0.01, 2)
-	path.rotation_degrees.y = 20
-	add_child(path)
+	ground.setup([LanePath.new([[-3.1, -9.0], [-1.7, -4.6], [0.2, 0.2], [1.9, 5.4], [3.4, 10.5], [4.2, 17.0], [4.4, 26.0]]),
+		LanePath.new([[34.0, -3.6], [24.0, -1.4], [15.5, -0.1], [9.0, 0.6], [4.6, 0.8], [0.6, 1.2]])],
+		[], "meadow", Rect2(-15, -13, 30, 38), [Vector3(1.0, 1.0, 13.0)])
+	if not await _step(): return
+	# grass keeps clear of the castle and the towers
+	ground.keepout = [Vector3(-2.0, -9.0, 5.6), Vector3(-8.5, -1.0, 2.2), Vector3(7.5, -3.5, 2.2), Vector3(-11.0, 5.5, 2.4), Vector3(11.0, 3.0, 2.6)]
+	ground.build_grass(2600 if Game.high_quality else 1100)
 	if not await _step(): return
 	var castle := Assets.instance("castle")
 	castle.position = Vector3(-2.0, 0, -9)
@@ -346,6 +338,11 @@ func _build_world() -> void:
 		var pos := Vector3(cos(a) * r, 0, sin(a) * r)
 		if pos.z > 6 and absf(pos.x) < 7:
 			continue
+		if ground.path_dist(pos.x, pos.z) < 3.2:
+			continue  # (not in the road)
+		if _near_building(ground, pos, 2.4):
+			continue  # (a bough grew through the mage tower)
+		pos.y = ground.height_at(pos.x, pos.z) - 0.05
 		if i < 5:
 			if not await _step(): return
 		var tr := Assets.instance(["tree_pine_v", "tree_round_v", "tree_round_v", "tree_pine_v", "rocks_v"][i % 5])
@@ -353,12 +350,21 @@ func _build_world() -> void:
 		tr.rotation.y = rng.randf() * TAU
 		tr.scale = Vector3.ONE * rng.randf_range(0.8, 1.3)
 		add_child(tr)
+	_add_forest(ground, rng)
+	var small: Array[Vector3] = []
 	for i in 12:
 		if i < 3:
 			if not await _step(): return
 		var b2 := Assets.instance(["bush", "flowers", "lamp"][i % 3])
 		var a2 := rng.randf() * TAU
 		b2.position = Vector3(cos(a2), 0, sin(a2)) * rng.randf_range(3.5, 9.0)
+		# off the roads (a lamp stood in the middle of one), clear of the towers and of each other
+		for k in 8:
+			var p2 := b2.position
+			if ground.path_dist(p2.x, p2.z) >= 2.7 and not _near_building(ground, p2, 0.8) and not small.any(func(o: Vector3): return o.distance_to(p2) < 2.4):
+				break
+			b2.position = (b2.position - Vector3(0, 0, 0.4)) * 1.12 + Vector3(-0.5 if b2.position.x < 1.0 else 0.5, 0, 0)
+		small.append(b2.position)
 		b2.rotation.y = rng.randf() * TAU
 		add_child(b2)
 	var amb := FX.new()
@@ -388,7 +394,7 @@ func _build_world() -> void:
 	for i in 3:
 		var fm := CharacterModel.new()
 		add_child(fm)
-		fm.setup("footman", 1.7, Color.WHITE, "")
+		fm.setup("footman", 1.7, Color.WHITE, CharacterModel.FOOTMAN_ARMS)
 		fm.position = Vector3(-0.2 + i * 2.2, 0, 3.4 - absf(i - 1) * 0.5)
 		fm.rotation_degrees.y = 10
 		fm.play("idle", randf_range(0.8, 1.1))
@@ -415,6 +421,35 @@ func _build_world() -> void:
 	cam.size = 2.0 * cam.near * tan(deg_to_rad(FOV * 0.5))
 	add_child(cam)
 	_life.armed = true
+
+## Within `room` metres of the castle's or a tower's footprint (Terrain.keepout: x, z, radius).
+func _near_building(ground: Terrain, p: Vector3, room: float) -> bool:
+	for k: Vector3 in ground.keepout:
+		if Vector2(k.x, k.y).distance_to(Vector2(p.x, p.z)) < k.z + room:
+			return true
+	return false
+
+## A wood behind the castle and down both sides: the island ended in a bare edge against the sky.
+## MultiMeshes in cells (as on the battle maps); seen from 20 m and more, so the coarser
+## automatic LODs do (FOREST_LOD), about the triangles of two towers in all.
+const FOREST_LOD := 0.3
+func _add_forest(ground: Terrain, rng: RandomNumberGenerator) -> void:
+	var trees := {"tree_pine_v": [], "tree_round_v": []}
+	for i in 150:
+		var a := rng.randf_range(PI * 0.86, PI * 2.14)
+		var r := rng.randf_range(16.5, 33.0)
+		var x := cos(a) * r * 1.25
+		var z := sin(a) * r * 0.8 - 2.0
+		if ground.path_dist(x, z) < 3.4 or _near_building(ground, Vector3(x, 0, z), 2.4):
+			continue
+		var s := rng.randf_range(0.9, 1.5)
+		var m := "tree_pine_v" if rng.randf() < 0.62 else "tree_round_v"
+		trees[m].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, ground.height_at(x, z) - 0.1, z)))
+	for m in trees:
+		for cell in ground._decor_cells(trees[m]):
+			var mmi := Assets.multimesh(m, cell, ground, false)
+			if mmi:
+				mmi.lod_bias = FOREST_LOD
 
 const INTRO_SECS := 3.2
 var _focus := 0.0         # 0..1: the camera leaning in on a fight
@@ -512,21 +547,35 @@ func _build_ui() -> void:
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.theme = UI.theme()
 	layer.add_child(ui)
-	var grad := TextureRect.new()
-	var gt := GradientTexture2D.new()
-	var g := Gradient.new()
-	g.set_color(0, Color(0, 0, 0, 0.0))
-	g.set_color(1, Color(0.02, 0.02, 0.05, 0.75))
-	gt.gradient = g
-	gt.fill_from = Vector2(0.5, 0.0)
-	gt.fill_to = Vector2(0.5, 1.0)
-	grad.texture = gt
-	grad.set_anchors_preset(Control.PRESET_FULL_RECT)
-	grad.stretch_mode = TextureRect.STRETCH_SCALE
-	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(grad)
+	_scrim = TextureRect.new()
+	_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(_scrim)
 	_build_title(true)
 	Game.layout_changed.connect(_on_layout_changed)
+
+var _scrim: TextureRect
+
+## A dark corner behind the buttons and nowhere else: bottom left on a wide screen, the bottom
+## third upright. (A veil over the whole picture, 75% black at the foot, dulled the diorama.)
+func _shape_scrim() -> void:
+	var gt := GradientTexture2D.new()
+	gt.width = 128
+	gt.height = 128
+	var g := Gradient.new()
+	g.set_color(0, Color(0.03, 0.04, 0.09, 0.62 if Game.tall else 0.6))
+	g.set_color(1, Color(0.03, 0.04, 0.09, 0.0))
+	gt.gradient = g
+	if Game.tall:
+		gt.fill_from = Vector2(0.5, 1.0)
+		gt.fill_to = Vector2(0.5, 0.62)
+	else:
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.0, 1.0)
+		gt.fill_to = Vector2(0.62, 1.0)
+	_scrim.texture = gt
 
 var _title_root: Control
 var _sub: Control   # the title's ribbon (notices go under it)
@@ -539,6 +588,7 @@ func _build_title(first := false) -> void:
 		_title_root.queue_free()
 	var t := Game.tall
 	var vs := Game.safe_size()
+	_shape_scrim()
 	_title_root = Control.new()
 	Game.apply_safe(_title_root)  # logo and buttons clear of a notch and the home indicator
 	_title_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -741,7 +791,7 @@ func _swap(shade: Control, open: Callable) -> void:
 func _open_heroes() -> void:
 	if not Content.has("menu"):
 		await _need_menu()
-	var o := _overlay("영웅 선택", 1240.0)
+	var o := _overlay("영웅 선택", 1500.0)
 	var shade: Control = o[0]
 	var vb: VBoxContainer = o[1]
 	var w: float = o[2]
@@ -750,11 +800,13 @@ func _open_heroes() -> void:
 	# sideways scrolls the row
 	var cw := floorf((w - 16.0 * (n_h - 1)) / n_h)
 	var box: Container
-	if cw >= 330.0:
+	# (all four side by side wherever a card keeps 272 px, 330 on a short screen: two by two put
+	# half the heroes and their buttons below the fold)
+	if cw >= (272.0 if Game.safe_size().y >= 700.0 else 330.0):
 		box = HBoxContainer.new()
 		vb.add_child(box)
-	elif n_h > 3 and floorf((w - 16.0) / 2.0) >= 330.0:
-		# four heroes on a wide screen: two by two (four across were too narrow to read)
+	elif n_h > 3 and Game.safe_size().y >= 700.0 and floorf((w - 16.0) / 2.0) >= 330.0:
+		# four heroes on a middling screen: two by two
 		cw = floorf((w - 16.0) / 2.0)
 		var gc := GridContainer.new()
 		gc.columns = 2
@@ -777,6 +829,9 @@ func _open_heroes() -> void:
 	if box is BoxContainer:
 		box.add_theme_constant_override("separation", 16 if box is HBoxContainer else 12)
 	var rows: Array = []  # per card: its header and description, lined up across the cards below
+	# a phone held sideways: a smaller header and the skills side by side, so the button that
+	# picks the hero is on screen without scrolling
+	var slim := not Game.tall and Game.safe_size().y < 700.0
 	for id in DB.HEROES:
 		var h: Dictionary = DB.HEROES[id]
 		var unlocked := Game.hero_unlocked(id)
@@ -785,13 +840,14 @@ func _open_heroes() -> void:
 		p.add_theme_stylebox_override("panel", UI.well_on(12) if chosen else UI.frame("well", 12))
 		p.custom_minimum_size = Vector2(cw, 0)
 		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 8)
+		cv.add_theme_constant_override("separation", 5 if slim else (6 if cw < 300.0 else 8))
 		p.add_child(cv)
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 14)
 		var slot := Panel.new()
-		var psz := 92
+		var psz := 64 if slim else (76 if cw < 300.0 else 92)
 		slot.custom_minimum_size = Vector2(psz, psz)
+		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER  # (a name on two lines stretched it into a pill)
 		slot.add_theme_stylebox_override("panel", UI.flat(UI.RIDGE, psz * 0.5, Vector4.ZERO))
 		var inner := psz * 0.92
 		var por := UI.portrait(Assets.tex(h["portrait"]), inner)
@@ -811,14 +867,14 @@ func _open_heroes() -> void:
 		var tl := UI.ink(h["title"], UI.T_SMALL, UI.GOLD, "ui_black")
 		var kind := tr("원거리 · 사거리 %.1f") % float(h["range"]) if h.get("ranged", false) else "근접 · 적을 막아섬"
 		var kl := UI.ink(kind, UI.T_SMALL, UI.INK_SOFT)
-		# a long name first steps its size down (to 18) to stay on one line; wrapping is the last
+		# a long name first steps its size down (to 17) to stay on one line; wrapping is the last
 		# resort (a Japanese name would otherwise break mid-word)
 		var nf: Font = nl.get_theme_font("font")
-		var nfs := 24
-		while nfs > 18 and nf.get_string_size(tr(h["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > name_w:
+		var nfs := 21 if slim or cw < 300.0 else 24
+		while nfs > 17 and nf.get_string_size(tr(h["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > name_w:
 			nfs -= 1
 		nl.add_theme_font_size_override("font_size", nfs)
-		for l in [nl, tl, kl]:
+		for l in ([nl, kl] if slim else [nl, tl, kl]):
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.custom_minimum_size.x = name_w
 			nv.add_child(l)
@@ -835,10 +891,24 @@ func _open_heroes() -> void:
 		sr.add_child(UI.stat("st_dmg", "%d-%d" % [h["dmg"][0], h["dmg"][1]], 17))
 		sr.add_child(UI.stat("st_armor", "%d%%" % int(float(h["armor"]) * 100), 17))
 		cv.add_child(sr)
-		cv.add_child(_skill_line(h["skill_icon"], h["skill_name"], tr("재사용 %d초") % int(h["skill_cd"])))
 		# the second skill opens partway through each battle
 		var s2: Dictionary = h["skill2"]
-		cv.add_child(_skill_line(s2["icon"], s2["name"], tr("전투 Lv%d부터 · 재사용 %d초") % [DB.SKILL2_LEVEL, int(s2["cd"])]))
+		var k1 := _skill_line(h["skill_icon"], h["skill_name"], tr("재사용 %d초") % int(h["skill_cd"]))
+		if slim:
+			var ks := HBoxContainer.new()
+			ks.add_theme_constant_override("separation", 8)
+			var k2 := _skill_line(s2["icon"], s2["name"], tr("전투 Lv%d부터") % DB.SKILL2_LEVEL)
+			for k in [k1, k2]:
+				k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				ks.add_child(k)
+			cv.add_child(ks)
+		else:
+			cv.add_child(k1)
+			# (the cooldown goes when the line is too narrow for both)
+			var long := tr("전투 Lv%d부터 · 재사용 %d초") % [DB.SKILL2_LEVEL, int(s2["cd"])]
+			var uf := Assets.font("ui")
+			var fits := uf.get_string_size(long, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.T_SMALL).x <= cw - 24.0 - 42.0
+			cv.add_child(_skill_line(s2["icon"], s2["name"], long if fits else tr("전투 Lv%d부터") % DB.SKILL2_LEVEL))
 		# persistent rank (lifetime XP) -> talent points
 		var rk := HBoxContainer.new()
 		rk.add_theme_constant_override("separation", 8)
@@ -863,7 +933,7 @@ func _open_heroes() -> void:
 			b.icon = Assets.tex("check")
 			b.disabled = true
 		else:
-			b = UI.button("이 영웅으로 출전", 20, true, Vector2(0, 52), "primary")
+			b = UI.button("선택", 20, true, Vector2(0, 52), "primary")
 			b.pressed.connect(func():
 				Game.hero_id = id
 				Game.save()
@@ -884,17 +954,16 @@ func _open_heroes() -> void:
 			tb.pressed.connect(func(): _swap(shade, func(): _open_talents(id)))
 			brow.append(tb)
 		brow.append(b)
-		var ar := UI.action_row(brow)
-		b.size_flags_stretch_ratio = 2.0
 		if cw < 400.0:
 			# a narrow card (three across a phone held sideways): smaller labels, and the buttons
-			# never push the card wider than its share of the sheet
+			# never push the card wider than its share of the sheet (set before action_row, which
+			# fits the labels down from the size it finds)
 			for bb in brow:
 				(bb as Button).add_theme_font_size_override("font_size", 17)
 				(bb as Button).add_theme_constant_override("icon_max_width", 18)
 				(bb as Button).add_theme_constant_override("h_separation", 6)
-				(bb as Button).clip_text = true
-			b.size_flags_stretch_ratio = 1.6
+		var ar := UI.action_row(brow)
+		b.size_flags_stretch_ratio = 2.0 if cw >= 400.0 else 1.25
 		# side by side, the cards share one height and their buttons one line
 		var push := Control.new()
 		push.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1097,13 +1166,38 @@ func _open_bestiary(tab := "enemy") -> void:
 		for c in dv.get_children():
 			c.queue_free()
 		var e: Dictionary = DB.ENEMIES[t]
-		var top := HBoxContainer.new()
-		top.add_theme_constant_override("separation", 12)
-		top.add_child(UI.bust(Assets.tex("portrait_" + t), 88, 1.25))
+		# the enemy itself on a turntable (ModelView: drag turns it, a tap makes it strike); its
+		# portrait until its download chunk is here
+		var page := HBoxContainer.new()
+		page.add_theme_constant_override("separation", 14)
+		dv.add_child(page)
+		var vw := 176.0 if Game.tall else minf(250.0, dw * 0.42)
+		var vh := 236.0 if Game.tall else 330.0
+		var page_w := dw - vw - 14.0 - 36.0
+		var view_box := PanelContainer.new()
+		view_box.add_theme_stylebox_override("panel", UI.flat(Color(UI.RIDGE, 0.55), 12, Vector4.ZERO))
+		view_box.custom_minimum_size = Vector2(vw, vh)
+		view_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		if ModelView.can_show(e["model"]):
+			var mv := ModelView.make(Vector2(vw, vh))
+			view_box.add_child(mv)
+			mv.show_enemy(t)
+		else:
+			var bp := UI.bust(Assets.tex("portrait_" + t), vw * 0.86, 1.15)
+			bp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			bp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			view_box.add_child(bp)
+		page.add_child(view_box)
+		var pv := VBoxContainer.new()
+		pv.add_theme_constant_override("separation", 10)
+		pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		page.add_child(pv)
 		var nv := VBoxContainer.new()
-		nv.alignment = BoxContainer.ALIGNMENT_CENTER
 		nv.add_theme_constant_override("separation", 6)
-		nv.add_child(UI.ink(e["name"], 24, UI.INK, "title_kr"))
+		var nl := UI.ink(e["name"], 24, UI.INK, "title_kr")
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nl.custom_minimum_size.x = page_w
+		nv.add_child(nl)
 		var tags := []
 		if e.get("boss", false): tags.append("보스")
 		if e.get("flying", false): tags.append("비행")
@@ -1121,11 +1215,10 @@ func _open_bestiary(tab := "enemy") -> void:
 			pill.add_child(UI.ink(tx, 15, Color(1.0, 0.72, 0.62), "ui_black"))
 			tg.add_child(pill)
 		nv.add_child(tg)
-		top.add_child(nv)
-		dv.add_child(top)
+		pv.add_child(nv)
 		var spd := "빠름" if float(e["speed"]) >= 3.0 else ("느림" if float(e["speed"]) < 1.5 else "보통")
 		var g1 := GridContainer.new()
-		g1.columns = 2
+		g1.columns = 2 if page_w >= 270.0 else 1
 		g1.add_theme_constant_override("h_separation", 24)
 		g1.add_theme_constant_override("v_separation", 6)
 		g1.add_child(UI.stat("heart", tr("체력 %d") % e["hp"], 17))
@@ -1134,12 +1227,12 @@ func _open_bestiary(tab := "enemy") -> void:
 		g1.add_child(UI.stat("st_magic", tr("마법 저항 %d%%") % int(float(e["mr"]) * 100), 17))
 		g1.add_child(UI.stat("coin", tr("보상 %d") % e["gold"], 17))
 		g1.add_child(UI.stat("skull", tr("생명 -%d") % e["lives"], 17))
-		dv.add_child(g1)
-		dv.add_child(UI.ink("공략", UI.T_SMALL, UI.GOLD, "ui_black"))
+		pv.add_child(g1)
+		pv.add_child(UI.ink("공략", UI.T_SMALL, UI.GOLD, "ui_black"))
 		var tip := UI.ink(str(e.get("desc", "")), 17, UI.INK)
 		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tip.custom_minimum_size = Vector2(dw - 40, 0)
-		dv.add_child(tip)
+		tip.custom_minimum_size = Vector2(page_w, 0)
+		pv.add_child(tip)
 	var first := ""
 	var seen_n := 0
 	for t in DB.ENEMIES:
@@ -1190,6 +1283,14 @@ func _tower_codex(vb: VBoxContainer, w: float) -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	left.add_child(grid)
 	box.add_child(left)
+	# the chosen tower at its third level, crew on top, on a turntable
+	var tview: ModelView = null
+	if not Game.tall:
+		var tb := PanelContainer.new()
+		tb.add_theme_stylebox_override("panel", UI.flat(Color(UI.RIDGE, 0.55), 12, Vector4.ZERO))
+		tview = ModelView.make(Vector2(cell * 2 + 6, 236))
+		tb.add_child(tview)
+		left.add_child(tb)
 	var dw := w if Game.tall else w - (cell * 2 + 6.0) - 16.0
 	var detail := UI.framed("well", 10)
 	detail.custom_minimum_size = Vector2(dw, 0)
@@ -1198,7 +1299,11 @@ func _tower_codex(vb: VBoxContainer, w: float) -> void:
 	dv.add_theme_constant_override("separation", 8)
 	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.add_child(dv)
-	box.add_child(detail)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 10)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_child(detail)
+	box.add_child(right)
 	var picked := [""]
 	var cells := {}
 	var show := func(t: String):
@@ -1207,6 +1312,8 @@ func _tower_codex(vb: VBoxContainer, w: float) -> void:
 			(cells[k] as Button).add_theme_stylebox_override("normal", UI.well_on(6) if k == t else UI.flat(UI.RIDGE, 14, Vector4(6, 6, 6, 6)))
 		for c in dv.get_children():
 			c.queue_free()
+		if tview:
+			tview.show_tower(t, 3)
 		var d: Dictionary = DB.TOWERS[t]
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 12)
@@ -1298,8 +1405,9 @@ func _tower_codex(vb: VBoxContainer, w: float) -> void:
 		grid.add_child(b)
 	var hint := UI.ink("3레벨 타워는 전문화로 4레벨이 되고, 전문화한 타워는 특수 능력을 하나 더 배울 수 있습니다.", 15, UI.MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.x = w if Game.tall else cell * 2 + 6
-	left.add_child(hint)
+	hint.custom_minimum_size.x = dw
+	# (wide: beside the 3D view, where there is room; under it the text ran off the sheet)
+	(left if Game.tall else right).add_child(hint)
 	show.call("archer")
 
 # ---------------------------------------------------------------- achievements
@@ -1384,7 +1492,7 @@ func _open_upgrades() -> void:
 	if not Content.has("menu"):
 		await _need_menu()
 	var tag := _count_tag("star", "")
-	var o := _overlay("왕국 강화", 1100.0, tag)
+	var o := _overlay("왕국 강화", 1440.0, tag)
 	var vb: VBoxContainer = o[1]
 	var w: float = o[2]
 	var have: Label = tag.get_node("Count")

@@ -19,6 +19,16 @@ func _ready() -> void:
 	env.ambient_light_color = Color(0.75, 0.78, 0.9)
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# (a sky only to be reflected: blades and armour came out black without one)
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.4, 0.58, 0.9)
+	sm.sky_horizon_color = Color(0.95, 0.9, 0.82)
+	sm.ground_horizon_color = Color(0.5, 0.48, 0.45)
+	sm.ground_bottom_color = Color(0.18, 0.18, 0.22)
+	var sky := Sky.new()
+	sky.sky_material = sm
+	env.sky = sky
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	var we := WorldEnvironment.new()
 	we.environment = env
 	vp.add_child(we)
@@ -78,17 +88,27 @@ func _run() -> void:
 				mu.setup("mage_unit", 1.35)
 				mu.position = Vector3(0, top, 0.1)
 				mu.play("idle", 0.0001)
+			elif t == "artillery":
+				var mo := Assets.instance("mortar")
+				m.add_child(mo)
+				mo.scale = Vector3.ONE * (0.72 + lv * 0.1)
+				mo.position = Vector3(0, top - 0.05, 0.1)
 			holder.add_child(m)
 			var aabb := _aabb(m)
 			var h := aabb.size.y
 			var c := aabb.get_center()
 			await _fit_portrait("tower_%s_%d" % [t, lv], c, maxf(h, aabb.size.x) * 2.15, true, Vector3(0.55, 0.6, 1.3))
 	# characters
-	var chars := {"footman": [1.7, "w_sword", "idle"], "ogre_king": [3.0, "", "roar"], "ranger": [1.85, "w_bow", "idle"], "sera": [1.8, "", "idle"], "sapper": [1.3, "", "run"], "ogre": [3.0, "", "roar"], "hero": [1.95, "w_sword", "idle"], "goblin": [1.25, "w_dagger", "run"], "shaman": [1.35, "", "run"],
-		"orc": [2.2, "w_axe", "run"], "warchief": [2.8, "w_axe", "run"], "troll": [4.2, "w_club", "idle", 25.0], "wolf": [1.5, "", ""], "gargoyle": [1.6, "", ""],
-		"skeleton": [1.45, "w_dagger", "attack", 0.0, 0.15], "skeleton_knight": [2.1, "", "attack", 0.0, 0.4], "lich": [3.7, "", "run", 0.0, 0.3],
+	var chars := {"footman": [1.7, "w_sword+w_fshield", "idle"], "ogre_king": [3.0, "", "roar"], "ranger": [1.85, "w_bow", "idle"], "sera": [1.8, "", "idle"], "sapper": [1.3, "", "run"], "ogre": [3.0, "", "roar"], "hero": [1.95, "w_sword", "idle"], "goblin": [1.25, "w_dagger", "run"], "shaman": [1.35, "", "run"],
+		"orc": [2.2, "w_axe", "run"], "warchief": [2.8, "w_axe", "run"], "troll": [4.2, "w_club", "idle", 25.0], "wolf": [1.7, "", "", -28.0], "gargoyle": [1.6, "", ""],
+		"skeleton": [1.45, "w_dagger", "hit", 0.0, 0.0], "skeleton_knight": [2.1, "w_sword", "hit", 0.0, 0.0], "lich": [3.7, "", "run", 0.0, 0.3],
 		"spear": [1.4, "", "run"], "rogue": [1.45, "w_dagger", "run"], "shield": [2.25, "w_axe+w_shield", "run"], "shade": [3.3, "w_dagger", "run"],
 		"aldric": [1.95, "w_hammer+w_pshield", "idle"], "bat": [1.0, "", ""], "wyvern": [2.6, "", ""]}
+	# how close the camera stands, for the ones whose head was a dot in the slot (1 = the bust's
+	# usual distance): portraits are mostly seen at 40-70 px, so the face has to fill them
+	const NEAR := {"goblin": 0.72, "shaman": 0.72, "spear": 0.72, "rogue": 0.72, "sapper": 0.9, "aldric": 0.72,
+		"footman": 0.8, "lich": 0.8, "skeleton": 0.7, "skeleton_knight": 0.7, "orc": 0.85, "warchief": 0.85,
+		"shield": 0.85, "hero": 0.9, "troll": 0.85}
 	for k in chars:
 		if not only.is_empty() and not only.has(k):
 			continue
@@ -122,8 +142,15 @@ func _run() -> void:
 		var aabb := _aabb(cm)
 		var top := aabb.end.y
 		var c := Vector3(aabb.get_center().x, top - aabb.size.y * 0.3, aabb.get_center().z)
-		var dist := aabb.size.y * 1.25
-		var whole: bool = k in ["wolf", "gargoyle", "bat", "wyvern"]
+		var dist: float = aabb.size.y * 1.25 * float(NEAR.get(k, 1.0))
+		if k == "wolf":
+			# four-legged: framed whole, his face sat in a corner and the round slots cropped it
+			# away. Aimed at the head instead, neck and shoulders behind it
+			var hb := cm.skel.find_bone("spine.006")
+			var hp := cm.skel.global_transform * cm.skel.get_bone_global_pose(hb).origin
+			await _head_portrait("portrait_" + k, hp + Vector3(0.06, -0.12, 0.0), 1.75, Vector3(0.45, 0.16, 1.0))
+			continue
+		var whole: bool = k in ["gargoyle", "bat", "wyvern"]
 		if whole:
 			c = aabb.get_center()
 			dist = maxf(aabb.size.x, aabb.size.z) * 1.6
@@ -141,6 +168,11 @@ func _fit_portrait(name: String, c: Vector3, dist: float, whole: bool, view_dir 
 	const SIDE := 10.0
 	var dirv := view_dir.normalized()
 	var img: Image
+	# framed by the body alone: a raised axe or a bow pushed the face into a corner
+	var held := holder.find_children("*", "BoneAttachment3D", true, false)
+	if not whole:
+		for h in held:
+			(h as Node3D).visible = false
 	for it in 10:
 		cam.position = c + dirv * dist
 		cam.look_at(c, Vector3.UP)
@@ -174,6 +206,19 @@ func _fit_portrait(name: String, c: Vector3, dist: float, whole: bool, view_dir 
 			dist *= 1.14
 		elif cut_top:
 			c += up * 30.0 * wpp
+	if not whole and not held.is_empty():
+		for h in held:
+			(h as Node3D).visible = true
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		img = vp.get_texture().get_image()
+		# a weapon that runs out of the picture fades instead of ending in a cut
+		for y in int(N):
+			for x in int(N):
+				var px := img.get_pixel(x, y)
+				if px.a > 0.0:
+					px.a *= clampf(minf(x, N - 1.0 - x) / 12.0, 0.0, 1.0) * clampf(y / 8.0, 0.0, 1.0)
+					img.set_pixel(x, y, px)
 	var used := img.get_used_rect()
 	if not whole and used.end.y >= int(N) - 2:
 		# soft fade over the lowest fifth instead of a hard crop line
@@ -186,6 +231,24 @@ func _fit_portrait(name: String, c: Vector3, dist: float, whole: bool, view_dir 
 					img.set_pixel(x, y, px)
 	img.save_png(ProjectSettings.globalize_path(OUT + name + ".png"))
 	print("ICON ", name, " rect=", img.get_used_rect())
+
+## A close portrait aimed at one point, faded out toward the sides and the bottom.
+func _head_portrait(name: String, c: Vector3, dist: float, view_dir: Vector3) -> void:
+	cam.position = c + view_dir.normalized() * dist
+	cam.look_at(c, Vector3.UP)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	var n := img.get_width()
+	for y in n:
+		for x in n:
+			var px := img.get_pixel(x, y)
+			if px.a > 0.0:
+				var side := smoothstep(0.0, n * 0.16, minf(x, n - 1.0 - x))
+				px.a *= side * (1.0 - smoothstep(n * 0.78, n - 1.0, float(y))) * clampf(y / 8.0, 0.0, 1.0)
+				img.set_pixel(x, y, px)
+	img.save_png(ProjectSettings.globalize_path(OUT + name + ".png"))
+	print("ICON ", name)
 
 func _aabb(n: Node) -> AABB:
 	var first := true

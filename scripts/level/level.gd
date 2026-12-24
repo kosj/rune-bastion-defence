@@ -327,6 +327,12 @@ func _setup_environment(theme: String) -> void:
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = {"night": 0.75, "snow": 0.36, "swamp": 0.72, "necro": 0.5, "ruins": 0.55}.get(theme, 0.42)
+	if DARK_FILL.has(theme):
+		# a nearly black sky gives next to no fill light: shadows were pitch dark and the enemies
+		# lost on the road. Most of the fill is a colour of its own instead
+		env.ambient_light_color = DARK_FILL[theme][0]
+		env.ambient_light_energy = DARK_FILL[theme][1]
+		env.ambient_light_sky_contribution = 0.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# white point 2.0: the cleaned (non-metallic, matte) materials are brighter in diffuse, so give
 	# the filmic shoulder more headroom - painted stone keeps its brick detail instead of clipping
@@ -341,8 +347,10 @@ func _setup_environment(theme: String) -> void:
 	env.fog_density = {"night": 0.004, "swamp": 0.0045, "necro": 0.0035, "ruins": 0.0036}.get(theme, 0.0022)
 	env.fog_sky_affect = 0.25
 	env.adjustment_enabled = true
-	env.adjustment_saturation = {"necro": 0.9, "ruins": 0.95, "swamp": 0.88}.get(theme, 1.06)
-	env.adjustment_contrast = 1.06
+	# (daylight maps looked pale and hazy next to the painted world map: more colour, a little more
+	# contrast on the bright ones; the dark regions keep their muted look)
+	env.adjustment_saturation = {"necro": 0.9, "ruins": 1.02, "swamp": 0.88, "night": 1.06, "snow": 1.1, "autumn": 1.08}.get(theme, 1.18)
+	env.adjustment_contrast = {"meadow": 1.12, "river": 1.12, "ruins": 1.1}.get(theme, 1.06)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_env = env
@@ -358,6 +366,23 @@ func _setup_environment(theme: String) -> void:
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if Game.high_quality else DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.shadow_blur = 1.5
 	add_child(_sun)
+	if DARK_FILL.has(theme):
+		# and a light from the camera's side for the units alone (CharacterModel.UNIT_LAYER), so
+		# they stand out from ground as dark as they are; the map keeps its mood
+		var ul := DirectionalLight3D.new()
+		ul.light_color = DARK_FILL[theme][2]
+		ul.light_energy = DARK_FILL[theme][3]
+		ul.light_cull_mask = CharacterModel.UNIT_LAYER
+		ul.light_specular = 0.6
+		ul.rotation_degrees = Vector3(-38, 12, 0)
+		add_child(ul)
+
+## Dark regions: fill light colour and energy, the units' own light colour and energy.
+const DARK_FILL := {
+	"night": [Color(0.5, 0.6, 0.95), 0.5, Color(0.8, 0.88, 1.0), 0.8],
+	"swamp": [Color(0.55, 0.72, 0.68), 0.6, Color(0.92, 1.0, 0.92), 0.7],
+	"necro": [Color(0.6, 0.6, 0.82), 0.62, Color(1.0, 0.94, 0.9), 0.45],
+}
 
 func _auto_plots(n: int, bounds: Rect2) -> Array:
 	var cands := []
@@ -1776,7 +1801,7 @@ func _handle_targeting(gp: Vector3) -> void:
 			for i in cnt:
 				var s := Soldier.new()
 				world.add_child(s)
-				s.setup_unit("footman", 1.7, Color(0.8, 0.9, 1.15), "")
+				s.setup_unit("footman", 1.7, Color(0.8, 0.9, 1.15), CharacterModel.FOOTMAN_ARMS)
 				s.set_stats(sd["hp"], sd["dmg"], 0.1, 1.0)
 				s.hp = s.max_hp
 				s.lifetime = sd["duration"]
@@ -1989,7 +2014,8 @@ func _pause() -> void:
 				_modal.queue_free()
 				_modal = null
 			_pause(), 92.0))
-		if not Game.is_mobile and not Game.tall:
+		if not Game.is_mobile and not Game.tall and Game.safe_size().y >= 620.0:
+			# (not in a short window: they pushed the resume button below the fold)
 			# keyboard shortcuts as key caps; each cap and its action wrap together, never apart
 			var keys := HFlowContainer.new()
 			keys.add_theme_constant_override("h_separation", 14)

@@ -13,7 +13,8 @@ blender -b -P process_hq.py -- IN_DIR OUT_DIR META_JSON name:mode:size:tris:albe
   mode  foot|tower|height   style  hard|soft
   ALBEDO_REF=<dir>: match each albedo's colour statistics to <dir>/<name>.glb (regenerated models
         keep the palette of the ones they replace)
-  tris  a triangle count, or eN[/cap]: the smallest count whose deviation from the high-poly stays
+  STRIP_HIDDEN=1: drop the faces nobody can see before reducing (buildings)
+  tris  a triangle count (w<count>: UV seams joined first, no cracks), or eN[/cap]: the smallest count whose deviation from the high-poly stays
         under N px at the closest game zoom (PX_PER_M, default 81.7 = 16 m away at 900 px)
 """
 import bpy
@@ -100,6 +101,59 @@ def decimate_to(low, tris):
         mod.ratio = tris / t
         mod.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier="dec")
+
+
+def strip_hidden(o, dirs=72, ring=2):
+    """STRIP_HIDDEN=1: delete the faces no camera can ever see. VARCO closes its buildings with
+    inner walls, floors and doubled shells; on the castle they were a third of the mesh. They cost
+    triangles in the game, and in a tight budget the collapse eats the outside to keep them (at 30k
+    the arrow slits grew spikes). A face stays when a ray from it reaches the open in any of `dirs`
+    directions on its front side (down to 37 deg below level: the title camera looks up), plus
+    `ring` rings of neighbours, so the cut runs out of sight."""
+    me = o.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4 * max(o.dimensions))
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+    bvh = BVHTree.FromBMesh(bm)
+    ds = []
+    for i in range(dirs):
+        z = 1.0 - (i + 0.5) / dirs * 1.6
+        r = math.sqrt(max(0.0, 1.0 - z * z))
+        a = i * 2.399963
+        ds.append(Vector((math.cos(a) * r, math.sin(a) * r, z)))
+    size = max(o.dimensions)
+    eps = 2e-4 * size
+    keep = [False] * len(bm.faces)
+    last = 0  # (neighbouring faces mostly see the open in the same direction: try that one first)
+    for f in bm.faces:
+        n = f.normal
+        c = f.calc_center_median() + n * eps
+        for k in range(dirs):
+            j = (last + k) % dirs
+            d = ds[j]
+            if n.dot(d) <= 0.03:
+                continue
+            if bvh.ray_cast(c, d, size * 4.0)[0] is None:
+                keep[f.index] = True
+                last = j
+                break
+    seen = set(i for i, k in enumerate(keep) if k)
+    for _ in range(ring):
+        vs = {v for i in seen for v in bm.faces[i].verts}
+        seen |= {f.index for v in vs for f in v.link_faces}
+    gone = [f for f in bm.faces if f.index not in seen]
+    print("HIDDEN", o.name, len(gone), "of", len(bm.faces), "faces removed")
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    if me.has_custom_normals:
+        only(o)
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    bm.to_mesh(me)
+    bm.free()
+    for poly in me.polygons:
+        poly.use_smooth = True
+    me.update()
 
 
 def budget_for_error(high, target_px, cap):
@@ -237,6 +291,9 @@ for spec in specs:
     high = bpy.context.active_object
     high.name = "High"
 
+    if os.environ.get("STRIP_HIDDEN"):
+        strip_hidden(high)
+
     # 1. normalise
     if len(p) > 9 and float(p[9]) != 0.0:
         # optional yaw (degrees) so a held prop's blade / a cannon's muzzle faces the engine's convention
@@ -286,7 +343,10 @@ for spec in specs:
         tgt, _, cap = tris_spec[1:].partition("/")
         tris, welded, _, err_px = budget_for_error(high, float(tgt), int(cap) if cap else 10 ** 9)
     else:
-        tris = int(tris_spec)
+        # a fixed budget: "w2600" joins the UV seams first (weld), so the seams cannot tear open;
+        # "2600" keeps the split mesh (open shells that collapse badly once welded)
+        welded = tris_spec.startswith("w")
+        tris = int(tris_spec.lstrip("w"))
     low = high.copy()
     low.data = high.data.copy()
     low.name = "Body"
