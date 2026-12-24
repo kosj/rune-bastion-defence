@@ -504,7 +504,7 @@ func _enemy_row(types: Array, w: float) -> Control:
 		var slot := Panel.new()
 		slot.custom_minimum_size = Vector2(sz, sz)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var st := UI.flat(UI.RIDGE if met else UI.RIDGE_LIP, sz * 0.5, Vector4.ZERO)
+		var st := UI.flat(UI.RIDGE if met else Color(UI.RIDGE, 0.45), sz * 0.5, Vector4.ZERO)
 		if DB.ENEMIES[t].get("boss", false):
 			st.border_color = UI.EMBER
 			st.set_border_width_all(2)
@@ -600,6 +600,11 @@ func _open_card(i: int) -> void:
 	go.icon = Assets.tex("ic_play")
 	go.pressed.connect(func(): Game.start_level(i))
 	go.grab_focus.call_deferred(true)  # Enter starts the battle (ring hidden until keyboard navigation)
+	if Game.tall and not btns.is_empty():
+		# upright, three buttons in one row cut the challenges' names short ("Iron Cha..."): the
+		# two challenges share a row, the battle takes the next one, nearest the thumb
+		vb.add_child(UI.action_row(btns))
+		btns = []
 	btns.append(go)
 	var ar := UI.action_row(btns)
 	go.size_flags_stretch_ratio = 1.6

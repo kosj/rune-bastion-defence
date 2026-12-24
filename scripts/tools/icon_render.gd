@@ -143,7 +143,14 @@ func _run() -> void:
 		var top := aabb.end.y
 		var c := Vector3(aabb.get_center().x, top - aabb.size.y * 0.3, aabb.get_center().z)
 		var dist: float = aabb.size.y * 1.25 * float(NEAR.get(k, 1.0))
-		var whole: bool = k in ["wolf", "gargoyle", "bat", "wyvern"]
+		if k == "wolf":
+			# four-legged: framed whole, his face sat in a corner and the round slots cropped it
+			# away. Aimed at the head instead, neck and shoulders behind it
+			var hb := cm.skel.find_bone("spine.006")
+			var hp := cm.skel.global_transform * cm.skel.get_bone_global_pose(hb).origin
+			await _head_portrait("portrait_" + k, hp + Vector3(0.06, -0.12, 0.0), 1.75, Vector3(0.45, 0.16, 1.0))
+			continue
+		var whole: bool = k in ["gargoyle", "bat", "wyvern"]
 		if whole:
 			c = aabb.get_center()
 			dist = maxf(aabb.size.x, aabb.size.z) * 1.6
@@ -224,6 +231,24 @@ func _fit_portrait(name: String, c: Vector3, dist: float, whole: bool, view_dir 
 					img.set_pixel(x, y, px)
 	img.save_png(ProjectSettings.globalize_path(OUT + name + ".png"))
 	print("ICON ", name, " rect=", img.get_used_rect())
+
+## A close portrait aimed at one point, faded out toward the sides and the bottom.
+func _head_portrait(name: String, c: Vector3, dist: float, view_dir: Vector3) -> void:
+	cam.position = c + view_dir.normalized() * dist
+	cam.look_at(c, Vector3.UP)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	var n := img.get_width()
+	for y in n:
+		for x in n:
+			var px := img.get_pixel(x, y)
+			if px.a > 0.0:
+				var side := smoothstep(0.0, n * 0.16, minf(x, n - 1.0 - x))
+				px.a *= side * (1.0 - smoothstep(n * 0.78, n - 1.0, float(y))) * clampf(y / 8.0, 0.0, 1.0)
+				img.set_pixel(x, y, px)
+	img.save_png(ProjectSettings.globalize_path(OUT + name + ".png"))
+	print("ICON ", name)
 
 func _aabb(n: Node) -> AABB:
 	var first := true

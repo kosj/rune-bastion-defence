@@ -11,7 +11,7 @@ LA=""; [ -n "$UILANG" ] && LA="lang=$UILANG"
 # UISAFE=l,t,r,b: 노치·홈 표시줄 여백(캔버스 단위)을 흉내 냅니다. 예: 폰 가로 UISAFE=64,0,64,28
 [ -n "$UISAFE" ] && LA="$LA safe=$UISAFE"
 M="mode=menu progress=1 progress_all=1 max_t=7.5 skip3d=1 $LA"
-Lv="level=2 mode=shots intro=0 nowave=1 $LA"
+Lv="level=2 mode=shots intro=0 nowave=1 skip3d=1 $LA"
 {
 for R in "1600x900 D" "430x932 P" "932x430 L"; do
   set -- $R

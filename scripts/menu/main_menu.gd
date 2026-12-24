@@ -828,13 +828,14 @@ func _open_heroes() -> void:
 		p.add_theme_stylebox_override("panel", UI.well_on(12) if chosen else UI.frame("well", 12))
 		p.custom_minimum_size = Vector2(cw, 0)
 		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 5 if slim else 8)
+		cv.add_theme_constant_override("separation", 5 if slim else (6 if cw < 300.0 else 8))
 		p.add_child(cv)
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 14)
 		var slot := Panel.new()
 		var psz := 64 if slim else (76 if cw < 300.0 else 92)
 		slot.custom_minimum_size = Vector2(psz, psz)
+		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER  # (a name on two lines stretched it into a pill)
 		slot.add_theme_stylebox_override("panel", UI.flat(UI.RIDGE, psz * 0.5, Vector4.ZERO))
 		var inner := psz * 0.92
 		var por := UI.portrait(Assets.tex(h["portrait"]), inner)
@@ -891,7 +892,11 @@ func _open_heroes() -> void:
 			cv.add_child(ks)
 		else:
 			cv.add_child(k1)
-			cv.add_child(_skill_line(s2["icon"], s2["name"], tr("전투 Lv%d부터 · 재사용 %d초") % [DB.SKILL2_LEVEL, int(s2["cd"])]))
+			# (the cooldown goes when the line is too narrow for both)
+			var long := tr("전투 Lv%d부터 · 재사용 %d초") % [DB.SKILL2_LEVEL, int(s2["cd"])]
+			var uf := Assets.font("ui")
+			var fits := uf.get_string_size(long, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.T_SMALL).x <= cw - 24.0 - 42.0
+			cv.add_child(_skill_line(s2["icon"], s2["name"], long if fits else tr("전투 Lv%d부터") % DB.SKILL2_LEVEL))
 		# persistent rank (lifetime XP) -> talent points
 		var rk := HBoxContainer.new()
 		rk.add_theme_constant_override("separation", 8)
@@ -937,17 +942,16 @@ func _open_heroes() -> void:
 			tb.pressed.connect(func(): _swap(shade, func(): _open_talents(id)))
 			brow.append(tb)
 		brow.append(b)
-		var ar := UI.action_row(brow)
-		b.size_flags_stretch_ratio = 2.0
 		if cw < 400.0:
 			# a narrow card (three across a phone held sideways): smaller labels, and the buttons
-			# never push the card wider than its share of the sheet
+			# never push the card wider than its share of the sheet (set before action_row, which
+			# fits the labels down from the size it finds)
 			for bb in brow:
 				(bb as Button).add_theme_font_size_override("font_size", 17)
 				(bb as Button).add_theme_constant_override("icon_max_width", 18)
 				(bb as Button).add_theme_constant_override("h_separation", 6)
-				(bb as Button).clip_text = true
-			b.size_flags_stretch_ratio = 1.6
+		var ar := UI.action_row(brow)
+		b.size_flags_stretch_ratio = 2.0 if cw >= 400.0 else 1.25
 		# side by side, the cards share one height and their buttons one line
 		var push := Control.new()
 		push.size_flags_vertical = Control.SIZE_EXPAND_FILL
