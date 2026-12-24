@@ -71,9 +71,11 @@ for f in glob.glob("assets/**/*.import", recursive=True):
         # painted art (map, region thumbnails, loading screen, portraits, tower pictures, title
         # backdrops): lossy
         # WebP is invisible at these sizes and a fraction of the lossless size
-        q = 0.85 if base.startswith(("world_map", "level_", "loading_bg")) else 0.82 if "/backdrop/" in f else 0.92
+        q = 0.85 if base.startswith(("world_map", "loading_bg")) else 0.8 if base.startswith("level_") else 0.76 if "/backdrop/" in f else 0.92
         s = re.sub(r"compress/mode=\d", "compress/mode=1", s)
         s = re.sub(r"compress/lossy_quality=[0-9.]+", "compress/lossy_quality=%.2f" % q, s)
+        # (backdrops at 0.76: 1:1 they look the same as at 0.82, and they show for a few seconds at
+        # the start of a visit, when every byte counts; the live scene takes over)
         # full-screen backdrops are never drawn much below their size: no mipmaps
         s = re.sub(r"mipmaps/generate=\w+", "mipmaps/generate=%s" % ("false" if "/backdrop/" in f else "true"), s)
     s = re.sub(r"detect_3d/compress_to=\d", "detect_3d/compress_to=0", s)

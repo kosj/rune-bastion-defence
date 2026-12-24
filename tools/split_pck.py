@@ -158,10 +158,10 @@ def main():
         path = src if c == "core" else "%s_%s.pck" % (stem, c)
         write_pack(path, header, part)
         mb = sum(len(e["data"]) for e in part) / 1e6
-        out.append("%s %d files %.1f MB" % (c, len(part), mb))
+        out.append("%s %d files %.2f MB" % (c, len(part), mb))
         cap = man.get("budget_mb", {}).get(c)
         if cap and mb > cap:
-            over.append("%s %.1f MB > %.1f MB" % (c, mb, cap))
+            over.append("%s %.2f MB > %.1f MB" % (c, mb, cap))
             print("over budget: the largest files of %s" % c)
             for e in sorted(part, key=lambda e: -len(e["data"]))[:25]:
                 print("  %7.0f KB  %s" % (len(e["data"]) / 1e3, e["path"]))
