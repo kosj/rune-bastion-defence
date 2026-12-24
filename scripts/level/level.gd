@@ -327,6 +327,12 @@ func _setup_environment(theme: String) -> void:
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = {"night": 0.75, "snow": 0.36, "swamp": 0.72, "necro": 0.5, "ruins": 0.55}.get(theme, 0.42)
+	if DARK_FILL.has(theme):
+		# a nearly black sky gives next to no fill light: shadows were pitch dark and the enemies
+		# lost on the road. Most of the fill is a colour of its own instead
+		env.ambient_light_color = DARK_FILL[theme][0]
+		env.ambient_light_energy = DARK_FILL[theme][1]
+		env.ambient_light_sky_contribution = 0.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# white point 2.0: the cleaned (non-metallic, matte) materials are brighter in diffuse, so give
 	# the filmic shoulder more headroom - painted stone keeps its brick detail instead of clipping
@@ -360,6 +366,23 @@ func _setup_environment(theme: String) -> void:
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if Game.high_quality else DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.shadow_blur = 1.5
 	add_child(_sun)
+	if DARK_FILL.has(theme):
+		# and a light from the camera's side for the units alone (CharacterModel.UNIT_LAYER), so
+		# they stand out from ground as dark as they are; the map keeps its mood
+		var ul := DirectionalLight3D.new()
+		ul.light_color = DARK_FILL[theme][2]
+		ul.light_energy = DARK_FILL[theme][3]
+		ul.light_cull_mask = CharacterModel.UNIT_LAYER
+		ul.light_specular = 0.6
+		ul.rotation_degrees = Vector3(-38, 12, 0)
+		add_child(ul)
+
+## Dark regions: fill light colour and energy, the units' own light colour and energy.
+const DARK_FILL := {
+	"night": [Color(0.5, 0.6, 0.95), 0.5, Color(0.8, 0.88, 1.0), 0.8],
+	"swamp": [Color(0.55, 0.72, 0.68), 0.6, Color(0.92, 1.0, 0.92), 0.7],
+	"necro": [Color(0.6, 0.6, 0.82), 0.62, Color(1.0, 0.94, 0.9), 0.45],
+}
 
 func _auto_plots(n: int, bounds: Rect2) -> Array:
 	var cands := []

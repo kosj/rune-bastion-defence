@@ -19,6 +19,9 @@ const ATTACK_IMPACT := 0.62
 const MAX_HOLD := 5.0
 const STD_HOLD := 0.43
 
+## Render layer of every unit's meshes (with the common one): the dark regions light it on its own.
+const UNIT_LAYER := 2
+
 static var _prepared := {}
 ## Off for before/after review captures (test_runner noidlelife=1).
 static var life_enabled := true
@@ -114,6 +117,7 @@ func setup(p_model: String, p_scale: float, tint := Color.WHITE, weapon := "") -
 func refresh_shadow() -> void:
 	var cheap := not Game.high_quality
 	for g in find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).layers = 1 | UNIT_LAYER
 		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if cheap else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var want := cheap and ground_blob
 	if want != _blob:
