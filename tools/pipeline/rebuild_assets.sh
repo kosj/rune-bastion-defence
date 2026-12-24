@@ -49,6 +49,10 @@ blender -b -P "$H/process_hq.py" -- "$V10" "$OUT/models" "$M" \
  w_hammer:height:1.1:w2600:512:512:hard:256:0.2:0 w_pshield:height:0.9:w1800:512:256:hard:256:0.5:0 \
  w_fshield:height:0.9:w1800:512:256:hard:256:0.5:0 mortar:foot:1.25:w4500:1024:512:hard:256:0:0 \
  2>&1 | grep -E "^(DONE)|Traceback|Error"
+# the sword's handle was as thick as a wrist (fists could not close round it), and the hammer came
+# leaning 35 degrees in its own file: every pose pointed it 35 degrees off
+python3 "$H/slim_grip.py" "$OUT/models/w_sword.glb" "$OUT/models/w_sword.glb" -0.10 0.185 0.56 0.7 0.85
+python3 "$H/straighten.py" "$OUT/models/w_hammer.glb" "$OUT/models/w_hammer.glb" -0.05 0.42 1.1
 # castle: VARCO at 300k; two torn-off flag tips deleted, then the third of the faces nobody can see
 # (STRIP_HIDDEN: with them in, the collapse grew spikes out of the arrow slits)
 blender -b -P "$H/drop_islands.py" -- "$V10/castle.glb" "$V10B/castle.glb" 0.39,0.48,0.08,0.12,0.24,0.3 -0.3,-0.2,0.08,0.12,0.24,0.3 2>&1 | grep -E "DROPPED|Error"
@@ -124,8 +128,9 @@ blender -b -P "$H/wing_rig.py" -- $C/gargoyle.glb $C/gargoyle.glb 2>&1 | grep -E
 blender -b -P "$H/wing_rig.py" -- $C/bat.glb $C/bat.glb hinge=0.2,0.36 tip=0.55,0.75 tris=4000 pitch=25 2>&1 | grep -E "WROTE|Traceback|Error"
 blender -b -P "$H/wing_rig.py" -- $C/wyvern.glb $C/wyvern.glb hinge=0.16,0.3 tip=0.5,0.72 tail=0.45 pitch=60 2>&1 | grep -E "WROTE|Traceback|Error"
 # hands: VARCO rigs have no finger bones, so the fingers are curled in the bind pose
-# (relaxed; Kael's sword hand a fist) - hand_pose.py
-python3 "$H/hand_pose.py" $C/hero.glb $C/hero.glb --left relaxed --right grip | grep WROTE
+# (relaxed; Kael's sword hand wrapped round the handle: 0.0112 = w_sword's half thickness x 0.43)
+# - hand_pose.py
+python3 "$H/hand_pose.py" $C/hero.glb $C/hero.glb --left relaxed --right wrap:0.0112:15 | grep WROTE
 python3 "$H/hand_pose.py" $C/sera.glb $C/sera.glb | grep WROTE
 python3 "$H/hand_pose.py" $C/ranger.glb $C/ranger.glb --left grip --right relaxed | grep WROTE
 python3 "$H/hand_pose.py" $C/shade.glb $C/shade.glb --left relaxed --right grip | grep WROTE

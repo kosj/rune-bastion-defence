@@ -29,8 +29,18 @@ var blade_rest := Vector3.ZERO
 var blade_in_hand := Vector3.ZERO
 ## The hand that holds it (Ren's bow is in the left hand).
 var blade_bone := "RightHand"
+## The same turn in the clips that only carry the weapon (CARRY): they hold the arm with the palm
+## facing back, which swung a sword across the shins at every stride and across the thighs at the
+## start of a salute; the thumb side forward carries it beside the leg. Only while the arm hangs:
+## the turn unwinds as the hand comes up. In the salute the raised blade then stands up.
+const CARRY := ["run", "hit", "cheer"]
+const SALUTE_BEND := 40.0      # degrees the wrist gives at most
+var carry_twist := 0.0
+var _carry := ""
+var _rw := 0.0
+var _sw := 0.0                 # the salute's weight
 var _ww := -1.0
-var _ww_rate := 7.0   # 1 / the clip's blend time (set_idle): the wrist turns with the blend
+var _ww_rate := 7.0   # 1 / the clip's blend time (set_clip): the wrist turns with the blend
 ## Feet that keep their place on the ground while the body turns (the title's defenders): each
 ## foot holds its spot and heading until it has fallen too far behind where the clip puts it,
 ## then steps there, one foot at a time. (Turned as a whole, a standing figure swivelled on its
@@ -86,10 +96,11 @@ func _bone(n: String) -> int:
 ## Called by CharacterModel.play(), with the clip's blend time. (The wrist used to turn in a
 ## fixed 0.14 s: into a slower blend - the title's fights ease back to idle over 0.25 s - the blade
 ## flipped over while the arm was still in the swing.)
-func set_idle(on: bool, blend := -1.0) -> void:
-	want = on
+func set_clip(clip: String, blend := -1.0) -> void:
+	want = clip == "idle"
+	_carry = clip if clip in CARRY and carry_twist != 0.0 else ""
 	_ww_rate = 1.0 / blend if blend > 0.0 else 7.0
-	if on:
+	if want or _carry != "":
 		active = true
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -102,16 +113,35 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _ww < 0.0:
 		_ww = 1.0 if want else 0.0
 	_ww = move_toward(_ww, 1.0 if want else 0.0, delta * _ww_rate)
-	if wrist_twist != 0.0 and _ww > 0.0:
-		var hb := _bone(blade_bone)
-		if hb >= 0:
-			var hy := sk.get_bone_global_pose(hb).basis.y.normalized()  # along the forearm
-			_rot(sk, blade_bone, hy, deg_to_rad(wrist_twist) * _ww)
+	_rw = move_toward(_rw, 1.0 if _carry != "" else 0.0, delta * _ww_rate)
+	_sw = move_toward(_sw, 1.0 if _carry == "cheer" else 0.0, delta * _ww_rate)
+	var twist := wrist_twist * _ww
+	if _rw > 0.0:
+		var fb := _bone(blade_bone.replace("Hand", "ForeArm"))
+		if fb >= 0:
+			var raised := sk.get_bone_global_pose(fb).basis.y.normalized().y
+			twist += carry_twist * _rw * smoothstep(0.0, 0.6, -raised)
+			var hi := _bone(blade_bone)
+			if _sw > 0.0 and raised > 0.1 and hi >= 0:
+				var cur := (sk.get_bone_global_pose(hi).basis.get_rotation_quaternion() * blade_in_hand).normalized()
+				var axis := cur.cross(Vector3.UP)
+				if axis.length() > 0.001:
+					_rot(sk, blade_bone, axis.normalized(), minf(cur.angle_to(Vector3.UP), deg_to_rad(SALUTE_BEND)) * smoothstep(0.1, 0.7, raised) * _sw)
+	if twist != 0.0:
+		# half in the forearm, half in the wrist, as an arm turns: all of it in the wrist wrung the
+		# cuff against the vambrace
+		for n in [blade_bone.replace("Hand", "ForeArm"), blade_bone]:
+			var hb := _bone(n)
+			if hb >= 0:
+				_rot(sk, n, sk.get_bone_global_pose(hb).basis.y.normalized(), deg_to_rad(twist) * 0.5)
 	if not want:
 		_pins.clear()
 	if _w <= 0.0:
 		_aim_blade(sk)
-		if _ww <= 0.0:
+		# (not while a clip that wants it has just begun: the first update after set_clip can come
+		# with a delta of 0, the weights are still 0, and it switched itself off for good. After his
+		# first fight the hero stood stiff, his sword held as the bare clip holds it)
+		if _ww <= 0.0 and _rw <= 0.0 and _carry == "" and not want:
 			active = false
 		return
 	_t += delta
@@ -178,7 +208,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	# and in toward the body: the VARCO idle holds the arms 20-25 deg out from the sides, stiff as
 	# a mannequin's A-pose (the sword arm less, so the blade stays clear of the leg)
 	_rot(sk, "LeftArm", Vector3.BACK, -ARMS_IN * d)
-	_rot(sk, "RightArm", Vector3.BACK, ARMS_IN * 0.7 * d)
+	# (with a sword in hand hardly at all: the pommel went into the tunic)
+	_rot(sk, "RightArm", Vector3.BACK, ARMS_IN * (0.7 if wrist_twist == 0.0 else 0.15) * d)
 	# the head keeps the eyes level through the breath and looks around
 	_rot(sk, "Neck", Vector3.UP, _look.x * 0.35 * k)
 	_rot(sk, "Neck", Vector3.RIGHT, _look.y * 0.4 * k)
