@@ -978,7 +978,10 @@ static func sheet(parent: Control, title_text: String, opts := {}) -> Control:
 	body.add_theme_constant_override("separation", 12)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inner.add_child(body)
-	var body_w := w - st.content_margin_left - st.content_margin_right - 2.0 * BODY_INSET
+	# (room for the scroll bar, which is drawn over the right edge of the body: it cut the last star
+	# of a row in two)
+	var bar_w := 0.0 if upright else 10.0
+	var body_w := w - st.content_margin_left - st.content_margin_right - 2.0 * BODY_INSET - bar_w
 	# the body grows with its content until the sheet would leave the screen, then it scrolls
 	var place := func():
 		if not is_instance_valid(p) or not p.is_inside_tree():

@@ -437,6 +437,7 @@ const T := {
 	"전설의 학살자": "Legendary Slayer",
 	"전장을 준비하는 중...": "Preparing the battlefield...",
 	"전투 %d:%02d": "Time %d:%02d",
+	"전투 Lv%d부터": "From battle Lv%d",
 	"전투 Lv%d부터 · 재사용 %d초": "From battle Lv%d · %ds cooldown",
 	"전투 감각": "Battle Sense",
 	"전투 시작!": "Start battle!",

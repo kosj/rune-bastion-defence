@@ -475,11 +475,54 @@ func _thumb(tex: Texture2D) -> Control:
 	img.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	# rounded corners like the wells around it
 	var clip := PanelContainer.new()
-	clip.add_theme_stylebox_override("panel", UI.flat(Color(0, 0, 0, 0.3), 12, Vector4.ZERO))
+	# (opaque: clip_children takes the panel's alpha as the picture's. At 0.3 every region picture
+	# was drawn at 30% over the dark card)
+	clip.add_theme_stylebox_override("panel", UI.flat(Color.BLACK, 12, Vector4.ZERO))
 	clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	clip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	clip.add_child(img)
 	return clip
+
+## The enemies of a region in round slots like the heroes': the ones met so far by face, the
+## others as "?", bosses ringed. One row; two when the slots would get too small to read.
+func _enemy_row(types: Array, w: float) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	col.add_child(UI.ink("등장 적", UI.T_SMALL, UI.INK_SOFT, "ui_black"))
+	var gap := 6.0
+	var n := types.size()
+	var cols := n
+	if floorf((w - gap * (n - 1)) / n) < 40.0:
+		cols = ceili(n / 2.0)
+	var sz := clampf(floorf((w - gap * (cols - 1)) / cols), 40.0, 54.0)
+	var g := GridContainer.new()
+	g.columns = cols
+	g.add_theme_constant_override("h_separation", int(gap))
+	g.add_theme_constant_override("v_separation", int(gap))
+	for t in types:
+		var met: bool = Game.seen_enemies.get(t, false)
+		var slot := Panel.new()
+		slot.custom_minimum_size = Vector2(sz, sz)
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var st := UI.flat(UI.RIDGE if met else UI.RIDGE_LIP, sz * 0.5, Vector4.ZERO)
+		if DB.ENEMIES[t].get("boss", false):
+			st.border_color = UI.EMBER
+			st.set_border_width_all(2)
+		slot.add_theme_stylebox_override("panel", st)
+		if met:
+			var p := UI.portrait(Assets.tex("portrait_" + t), sz - 6.0, 1.5, Vector2(0.5, 0.34))
+			p.position = Vector2(3, 3)
+			p.size = Vector2(sz - 6.0, sz - 6.0)
+			slot.add_child(p)
+		else:
+			var q := UI.ink("?", 22, UI.INK_SOFT, "ui_black")
+			q.set_anchors_preset(Control.PRESET_FULL_RECT)
+			q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			slot.add_child(q)
+		g.add_child(slot)
+	col.add_child(g)
+	return col
 
 func _open_card(i: int) -> void:
 	var d: Dictionary = DB.LEVELS[i]
@@ -520,19 +563,7 @@ func _open_card(i: int) -> void:
 		for e in wv:
 			if not types.has(e[0]):
 				types.append(e[0])
-	var er := HFlowContainer.new()
-	er.add_theme_constant_override("h_separation", 4)
-	er.add_theme_constant_override("v_separation", 4)
-	var el := UI.ink("등장 적", UI.T_SMALL, UI.INK_SOFT, "ui_black")
-	el.custom_minimum_size.y = 36
-	el.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	er.add_child(el)
-	for tname in types:
-		var ic := UI.bust(Assets.tex("portrait_" + tname), 36, 1.55, Vector2(0.5, 0.34))
-		if not Game.seen_enemies.get(tname, false):
-			ic.modulate = Color(0.05, 0.05, 0.08, 0.85)
-		er.add_child(ic)
-	vb.add_child(er)
+	vb.add_child(_enemy_row(types, w))
 	# difficulty: three chips, what the chosen one changes written under them
 	var dr := HBoxContainer.new()
 	dr.add_theme_constant_override("separation", 6)

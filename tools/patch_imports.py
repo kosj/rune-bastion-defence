@@ -67,8 +67,9 @@ for f in glob.glob("assets/**/*.import", recursive=True):
         s = re.sub(r"mipmaps/generate=\w+", "mipmaps/generate=true", s)
         if role == "normal":
             s = re.sub(r"compress/normal_map=\d", "compress/normal_map=1", s)
-    elif "/ui/kit/" in f or "/ui/backdrop/" in f or base.startswith(("world_map", "level_", "loading_bg", "portrait_")):
-        # painted art (map, region thumbnails, loading screen, portraits, title backdrops): lossy
+    elif "/ui/kit/" in f or "/ui/backdrop/" in f or base.startswith(("world_map", "level_", "loading_bg", "portrait_", "tower_")):
+        # painted art (map, region thumbnails, loading screen, portraits, tower pictures, title
+        # backdrops): lossy
         # WebP is invisible at these sizes and a fraction of the lossless size
         q = 0.85 if base.startswith(("world_map", "level_", "loading_bg")) else 0.82 if "/backdrop/" in f else 0.92
         s = re.sub(r"compress/mode=\d", "compress/mode=1", s)

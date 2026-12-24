@@ -162,6 +162,9 @@ def main():
         cap = man.get("budget_mb", {}).get(c)
         if cap and mb > cap:
             over.append("%s %.1f MB > %.1f MB" % (c, mb, cap))
+            print("over budget: the largest files of %s" % c)
+            for e in sorted(part, key=lambda e: -len(e["data"]))[:25]:
+                print("  %7.0f KB  %s" % (len(e["data"]) / 1e3, e["path"]))
     print("split %s: %s" % (os.path.basename(src), ", ".join(out)))
     if over:
         # the budgets guard the first-visit load (title = core, first battle = core+menu+stage1)
