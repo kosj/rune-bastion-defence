@@ -42,7 +42,7 @@ var _base_mat: Material
 var _inst: Node3D
 var _blob := false  # wants a contact shadow in the shared BlobLayer (one draw call for all units)
 var _blob_size := 1.0
-var _run_wrist := 0.0  # and while running
+var _carry_wrist := 0.0  # and in the clips that only carry it
 var _wrist := 0.0  # IdleLife's turn of a sword hand at rest (GRIPS)
 var _blade := []  # [blade axis in the hand bone's space, where it points at rest] (GRIPS)
 var _blade_bone := "RightHand"  # the hand that holds it (a bow: the left)
@@ -350,7 +350,7 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 		w.basis = Basis(edge, up, edge.cross(up)).scaled(Vector3.ONE * s)
 		w.position = (g[0] as Vector3) - up * float(HANDLE[weapon]) * s
 		_wrist = float(g[2])
-		_run_wrist = float(g[5]) if g.size() > 5 else 0.0
+		_carry_wrist = float(g[5]) if g.size() > 5 else 0.0
 		_blade = [up, g[3] if g.size() > 3 else Vector3.ZERO]
 		if life:
 			_arm_life()
@@ -378,7 +378,7 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 		w.position = SHIELD_POS + ({"w_fshield": Vector3(0, -0.02, 0.045), "w_pshield": Vector3(0, -0.02, 0.04)}.get(weapon, Vector3.ZERO) as Vector3)
 
 ## Weapon hands that tools/pipeline/hand_pose.py closed into a fist. In order, all but the first
-## three optional:
+## two optional:
 ##   where the handle runs through the fist, and which way its thumb side points: the Hand bone's
 ##     space, from the tool's log ("grip centre (bone space)", "toward the thumb")
 ##   how far IdleLife turns the forearm and hand at rest (degrees). The VARCO idle holds the palm
@@ -386,7 +386,7 @@ func attach_weapon(weapon: String, bone := "RightHand") -> void:
 ##     (It was -75, thumb to the back, and the wrist then bent 85 degrees to bring the tip forward)
 ##   where the blade points at rest (model space: faces +Z, left is +X); the wrist bends to it
 ##   how far the handle leans toward the fingers (the tool's "handle slant"; GRIP_SLANT)
-##   the same turn while running
+##   the same turn in the clips that carry it: running, hit, the salute (IdleLife.CARRY)
 const GRIPS := {
 	"hero": [Vector3(0.0009, 0.0518, -0.022), Vector3(-1, 0, 0), 72.0, Vector3(-0.36, -0.6, 0.71), deg_to_rad(15.0), 55.0],
 	"shade": [Vector3(0.0055, 0.0179, -0.0004), Vector3(1, 0, 0), 0.0],
@@ -420,7 +420,7 @@ const SHIELD_POS := Vector3(0.0, 0.12, 0.05)
 
 func _arm_life() -> void:
 	life.wrist_twist = _wrist
-	life.run_twist = _run_wrist
+	life.carry_twist = _carry_wrist
 	life.blade_bone = _blade_bone
 	if _blade.size() == 2:
 		life.blade_in_hand = _blade[0]
@@ -439,7 +439,7 @@ func add_idle_life(amount := 1.0) -> void:
 	life.amount = amount
 	_arm_life()
 	skel.add_child(life)
-	life.set_idle(current == "idle", -1.0, current == "run")
+	life.set_clip(current)
 
 ## Leans the whole body back about the feet (radians): the title's fights give each blow some
 ## weight with it (TitleLife).
@@ -465,7 +465,7 @@ func play(n: String, speed := 1.0, blend := -1.0, restart := false) -> void:
 		return
 	current = n
 	if life:
-		life.set_idle(n == "idle", blend, n == "run")
+		life.set_clip(n, blend)
 	anim.speed_scale = speed
 	anim.play(n, blend)
 	if restart:
