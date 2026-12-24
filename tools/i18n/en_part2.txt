@@ -109,7 +109,7 @@
 재능 포인트 %d	Talent points %d
 2번째 지역 클리어 시 해금	Unlocks after region 2
 출전 중	Selected
-이 영웅으로 출전	Choose
+선택	Choose
 재능	Talents
 재능 · %s	Talents · %s
 등급 %d  ·  재능 포인트 %d	Rank %d  ·  talent points %d

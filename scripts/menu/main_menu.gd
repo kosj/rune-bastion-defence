@@ -933,7 +933,7 @@ func _open_heroes() -> void:
 			b.icon = Assets.tex("check")
 			b.disabled = true
 		else:
-			b = UI.button("이 영웅으로 출전", 20, true, Vector2(0, 52), "primary")
+			b = UI.button("선택", 20, true, Vector2(0, 52), "primary")
 			b.pressed.connect(func():
 				Game.hero_id = id
 				Game.save()
@@ -1299,7 +1299,11 @@ func _tower_codex(vb: VBoxContainer, w: float) -> void:
 	dv.add_theme_constant_override("separation", 8)
 	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.add_child(dv)
-	box.add_child(detail)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 10)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_child(detail)
+	box.add_child(right)
 	var picked := [""]
 	var cells := {}
 	var show := func(t: String):
@@ -1401,8 +1405,9 @@ func _tower_codex(vb: VBoxContainer, w: float) -> void:
 		grid.add_child(b)
 	var hint := UI.ink("3레벨 타워는 전문화로 4레벨이 되고, 전문화한 타워는 특수 능력을 하나 더 배울 수 있습니다.", 15, UI.MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.x = w if Game.tall else cell * 2 + 6
-	left.add_child(hint)
+	hint.custom_minimum_size.x = dw
+	# (wide: beside the 3D view, where there is room; under it the text ran off the sheet)
+	(left if Game.tall else right).add_child(hint)
 	show.call("archer")
 
 # ---------------------------------------------------------------- achievements

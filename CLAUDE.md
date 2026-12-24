@@ -21,6 +21,7 @@ Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스�
 - 전투 중 셰이더 컴파일 수: `DISPLAY=:77 tools/perf/shader_compiles.sh 2 1`(0이어야 함. 원인 찾기는 `GLSHIM_DUMP=<폴더>`)
 - UI 점검: `DISPLAY=:77 tools/ui_shots.sh <새 폴더> 2`(17개 화면 × PC·폰 세로·폰 가로. 이미 있는 파일은 건너뛰므로 늘 새 폴더)
 - 지역 그림 다시 찍기: `DISPLAY=:77 tools/level_thumbs.sh <새 폴더>`(맵 색감·성·타워 모델을 바꿨을 때)
+- 완성도 점검표: `docs/QUALITY.md`(같은 기준으로 전후 점수와 남은 것)
 - 화면 확인: `DISPLAY=:77 godot --path . --rendering-driver opengl3 --resolution 1600x900 res://scenes/test_runner.tscn -- mode=shots ...`(옵션은 `scripts/tools/test_runner.gd` 머리말)
 
 ## 지켜야 할 규칙

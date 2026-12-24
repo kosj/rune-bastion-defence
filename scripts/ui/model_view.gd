@@ -11,6 +11,7 @@ const SPIN_WAIT := 1.5   # seconds after a touch before it turns by itself again
 
 var _vp: SubViewport
 var _cam: Camera3D
+var _sun: DirectionalLight3D
 var _turn: Node3D        # what turns: the stage and the model on it
 var _held: Node3D        # the model
 var _stage: Node3D
@@ -73,6 +74,7 @@ func _build(sz: Vector2) -> void:
 	we.environment = env
 	_vp.add_child(we)
 	var sun := DirectionalLight3D.new()
+	_sun = sun
 	sun.rotation_degrees = Vector3(-46, -32, 0)
 	sun.light_energy = 1.05
 	sun.shadow_enabled = Game.high_quality
@@ -142,6 +144,7 @@ func _clear() -> void:
 
 func show_enemy(type: String) -> void:
 	_clear()
+	_sun.light_energy = 1.05
 	var e: Dictionary = DB.ENEMIES[type]
 	_unit = CharacterModel.new()
 	_unit.ground_blob = false
@@ -161,6 +164,7 @@ func show_enemy(type: String) -> void:
 
 func show_tower(t: String, lv: int) -> void:
 	_clear()
+	_sun.light_energy = 0.72  # (pale stone: at the figures' light the bricks washed out)
 	var m := "%s_%d" % [t, lv]
 	if not Content.allows(Assets.MODEL_DIR + m + ".glb"):
 		lv = 1
