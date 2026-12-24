@@ -388,7 +388,7 @@ func _build_world() -> void:
 	for i in 3:
 		var fm := CharacterModel.new()
 		add_child(fm)
-		fm.setup("footman", 1.7, Color.WHITE, "")
+		fm.setup("footman", 1.7, Color.WHITE, CharacterModel.FOOTMAN_ARMS)
 		fm.position = Vector3(-0.2 + i * 2.2, 0, 3.4 - absf(i - 1) * 0.5)
 		fm.rotation_degrees.y = 10
 		fm.play("idle", randf_range(0.8, 1.1))

@@ -30,7 +30,7 @@ const THEMES := {
 		"rock": Color(0.48, 0.5, 0.5), "sand": Color(0.8, 0.74, 0.56), "tuft": Color(0.32, 0.56, 0.24), "tufts": 1.0},
 	"autumn": {"grass": "terrain_grass", "grass_tint": Color(0.88, 0.84, 0.8), "colorize": Color(0.8, 0.6, 0.3, 0.45), "dirt_tint": Color(0.9, 0.82, 0.78),
 		"rock": Color(0.5, 0.45, 0.42), "sand": Color(0.8, 0.66, 0.46), "tuft": Color(0.66, 0.54, 0.24), "tufts": 0.8},
-	"snow": {"grass": "terrain_snow", "grass_tint": Color(0.8, 0.84, 0.92), "colorize": Color(0, 0, 0, 0), "dirt_tint": Color(0.72, 0.72, 0.8),
+	"snow": {"grass": "terrain_snow", "grass_tint": Color(0.72, 0.78, 0.89), "colorize": Color(0, 0, 0, 0), "dirt_tint": Color(0.72, 0.72, 0.8),
 		"rock": Color(0.5, 0.53, 0.6), "sand": Color(0.85, 0.88, 0.95), "tuft": Color(0.75, 0.82, 0.9), "tufts": 0.0},
 	"night": {"grass": "terrain_grass", "grass_tint": Color(0.7, 0.86, 0.9), "colorize": Color(0.3, 0.55, 0.6, 0.35), "dirt_tint": Color(0.8, 0.8, 0.9),
 		"rock": Color(0.42, 0.44, 0.52), "sand": Color(0.6, 0.62, 0.7), "tuft": Color(0.24, 0.42, 0.36), "tufts": 0.9},

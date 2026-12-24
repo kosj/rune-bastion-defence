@@ -13,7 +13,7 @@ const META := {
 	"artillery_1": {"top": 1.245, "height": 2.606, "width": 3.199},
 	"artillery_2": {"top": 2.117, "height": 2.47, "width": 3.4},
 	"artillery_3": {"top": 1.624, "height": 2.901, "width": 3.596},
-	"castle": {"top": 4.987, "height": 7.971, "width": 10.5},
+	"castle": {"top": 4.911, "height": 7.818, "width": 10.5},
 	"portal": {"top": 4.836, "height": 6.243, "width": 7.005},
 	"plot": {"top": 0.594, "height": 2.239, "width": 3.599},
 	"tree_round_v": {"top": 4.486, "height": 4.596, "width": 3.978},

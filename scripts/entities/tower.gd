@@ -539,9 +539,9 @@ func _slot(i: int, n: int) -> Vector3:
 
 func _soldier_kind() -> Array:
 	match mastery:
-		"paladin": return [Color(1.0, 0.9, 0.55), "w_sword", 1.85]
-		"lancer": return [Color(0.65, 0.85, 1.0), "w_sword", 1.75]
-	return [Color.WHITE, "", 1.7]
+		"paladin": return [Color(1.0, 0.9, 0.55), CharacterModel.FOOTMAN_ARMS, 1.85]
+		"lancer": return [Color(0.65, 0.85, 1.0), CharacterModel.FOOTMAN_ARMS, 1.75]
+	return [Color.WHITE, CharacterModel.FOOTMAN_ARMS, 1.7]
 
 func _spawn_soldiers() -> void:
 	var n: int = stats["count"]

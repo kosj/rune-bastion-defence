@@ -179,7 +179,7 @@ static func is_cached(name: String) -> bool:
 ## shots, the build plots, portal and castle, the hero and the level's enemies.
 static func battle_models(level: int) -> Array:
 	var out: Array = ["plot", "portal", "castle", "p_arrow", "p_bomb", "mortar", "mage_crystal", "meteor",
-		"archer_unit", "mage_unit", "footman", "w_sword", "w_axe", "w_club", "w_dagger"]
+		"archer_unit", "mage_unit", "footman", "w_sword", "w_fshield", "w_axe", "w_dagger"]
 	for t in DB.TOWERS:
 		out.append(DB.TOWERS[t]["levels"][0]["model"])
 	var hd := DB.hero_def()
@@ -196,6 +196,8 @@ static func battle_models(level: int) -> Array:
 					out.append("shaman_crystal")
 				if e[0] == "shield":
 					out.append("w_shield")
+				if ed.get("model", "") == "troll":
+					out.append("w_club")  # (it comes with the troll's download chunk)
 	var uniq: Array = []
 	for n in out:
 		if not uniq.has(n):

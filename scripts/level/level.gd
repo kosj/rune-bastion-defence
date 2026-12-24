@@ -341,8 +341,10 @@ func _setup_environment(theme: String) -> void:
 	env.fog_density = {"night": 0.004, "swamp": 0.0045, "necro": 0.0035, "ruins": 0.0036}.get(theme, 0.0022)
 	env.fog_sky_affect = 0.25
 	env.adjustment_enabled = true
-	env.adjustment_saturation = {"necro": 0.9, "ruins": 0.95, "swamp": 0.88}.get(theme, 1.06)
-	env.adjustment_contrast = 1.06
+	# (daylight maps looked pale and hazy next to the painted world map: more colour, a little more
+	# contrast on the bright ones; the dark regions keep their muted look)
+	env.adjustment_saturation = {"necro": 0.9, "ruins": 1.02, "swamp": 0.88, "night": 1.06, "snow": 1.1, "autumn": 1.08}.get(theme, 1.18)
+	env.adjustment_contrast = {"meadow": 1.12, "river": 1.12, "ruins": 1.1}.get(theme, 1.06)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_env = env
@@ -1776,7 +1778,7 @@ func _handle_targeting(gp: Vector3) -> void:
 			for i in cnt:
 				var s := Soldier.new()
 				world.add_child(s)
-				s.setup_unit("footman", 1.7, Color(0.8, 0.9, 1.15), "")
+				s.setup_unit("footman", 1.7, Color(0.8, 0.9, 1.15), CharacterModel.FOOTMAN_ARMS)
 				s.set_stats(sd["hp"], sd["dmg"], 0.1, 1.0)
 				s.hp = s.max_hp
 				s.lifetime = sd["duration"]
