@@ -1991,7 +1991,8 @@ func _pause() -> void:
 				_modal.queue_free()
 				_modal = null
 			_pause(), 92.0))
-		if not Game.is_mobile and not Game.tall:
+		if not Game.is_mobile and not Game.tall and Game.safe_size().y >= 620.0:
+			# (not in a short window: they pushed the resume button below the fold)
 			# keyboard shortcuts as key caps; each cap and its action wrap together, never apart
 			var keys := HFlowContainer.new()
 			keys.add_theme_constant_override("h_separation", 14)

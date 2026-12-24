@@ -30,6 +30,7 @@ const ROADS := [
 var menu: Node  # main menu (opens the hero / bestiary / upgrade overlays)
 var _world: Control  # the painting with its roads and flags (moved as one when the map pans)
 var _map: TextureRect
+var _vignette: TextureRect
 var _roads: Control
 var _flags: Control
 var _card: Control
@@ -61,7 +62,8 @@ func _ready() -> void:
 	g.set_color(1, Color(0.02, 0.02, 0.06, 0.55))
 	gt.gradient = g
 	vg.texture = gt
-	vg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vignette = vg
 	vg.stretch_mode = TextureRect.STRETCH_SCALE
 	vg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_world.add_child(vg)
@@ -86,8 +88,8 @@ func _ready() -> void:
 ## Cover-fit, except that every flag (with its pin above and name below) must stay on
 ## screen: on squarer screens (tablets, 4:3) a plain cover would cut the flags at the
 ## left and right edges, and on very wide phones the harbour flag at the bottom. The map
-## is then shrunk just enough, and the strips this leaves are filled with a darkened
-## mirror of the map's edge (see _layout).
+## is then shrunk just enough, and the strips this leaves are filled with a mirror of the map's
+## edge that darkens outward (see _layout).
 const FLAG_SPAN_X := Vector2(0.115 - 0.06, 0.925 + 0.055)
 const FLAG_SPAN_Y := Vector2(0.15 - 0.13, 0.835 + 0.075)
 
@@ -183,6 +185,11 @@ func _layout() -> void:
 	_bands.clear()
 	var s := r.size.x / MAP_SIZE.x
 	var gaps := [r.position.y, size.y - r.end.y, r.position.x, size.x - r.end.x]
+	# the vignette covers the screen, mirrored strips included (upright, the panned painting): with
+	# the strips outside it and dimmed on their own, the painting ended in a visible step, and a
+	# sliver of the black behind showed at the seam
+	_vignette.position = Vector2.ZERO if Game.tall else -r.position
+	_vignette.size = r.size if Game.tall else size
 	for side in 4:
 		var g: float = gaps[side]
 		if g < 1.0 or Game.tall:
@@ -194,21 +201,36 @@ func _layout() -> void:
 		band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		band.stretch_mode = TextureRect.STRETCH_SCALE
 		band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		band.modulate = Color(0.45, 0.45, 0.52)
 		if side < 2:
 			var th := minf(g / s, MAP_SIZE.y * 0.5)
 			at.region = Rect2(0, 0 if side == 0 else MAP_SIZE.y - th, MAP_SIZE.x, th)
 			band.flip_v = true
-			band.position = Vector2(r.position.x, 0.0 if side == 0 else r.end.y)
-			band.size = Vector2(r.size.x, g)
+			band.position = Vector2(0.0, -g if side == 0 else r.size.y - 0.5)
+			band.size = Vector2(r.size.x, g + 0.5)
 		else:
 			var tw := minf(g / s, MAP_SIZE.x * 0.5)
 			at.region = Rect2(0 if side == 2 else MAP_SIZE.x - tw, 0, tw, MAP_SIZE.y)
 			band.flip_h = true
-			band.position = Vector2(0.0 if side == 2 else r.end.x, r.position.y)
-			band.size = Vector2(g, r.size.y)
-		add_child(band)
-		move_child(band, _world.get_index())
+			band.position = Vector2(-g if side == 2 else r.size.x - 0.5, 0.0)
+			band.size = Vector2(g + 0.5, r.size.y)
+		var dark := TextureRect.new()
+		var gt := GradientTexture2D.new()
+		gt.width = 32
+		gt.height = 32
+		var gr := Gradient.new()
+		gr.set_color(0, Color(0.02, 0.02, 0.06, 0.0))
+		gr.set_color(1, Color(0.02, 0.02, 0.06, 0.6))
+		gt.gradient = gr
+		gt.fill_from = [Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(0, 0)][side]
+		gt.fill_to = [Vector2(0, 0), Vector2(0, 1), Vector2(0, 0), Vector2(1, 0)][side]
+		dark.texture = gt
+		dark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		dark.stretch_mode = TextureRect.STRETCH_SCALE
+		dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+		band.add_child(dark)
+		_world.add_child(band)
+		_world.move_child(band, _map.get_index() + 1)
 		_bands.append(band)
 	_rebuild_flags()
 
