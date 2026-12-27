@@ -7,6 +7,7 @@
 # GLSHIM_DUMP=<dir> also saves every shader source (diff a late one against the warm-up's) and
 # lets the summary count the default-specialization programs the web engine skips.
 # HERO=sera|ren plays with that hero (each hero's skills have their own effects).
+# NEWMAT lines in the log name the node behind every engine shader made after the warm-up.
 # STAGED=1: only the warm-up, each group (enemies, towers by level, masteries, effects, rings,
 # unlit, overview) on its own frames, to see which group compiles what.
 set -euo pipefail
@@ -17,7 +18,7 @@ OUT="${3:-/tmp/glc_${LEVEL}_${WARM}.log}"
 SHIM=/tmp/rb_glshim.so
 gcc -shared -fPIC -O2 -o "$SHIM" tools/perf/glshim.c -ldl
 rm -rf "$HOME/.local/share/godot/app_userdata/Rune Bastion/shader_cache"
-ARGS=(level="$LEVEL" mode=smart speed=3 intro=0 newlog=1)
+ARGS=(level="$LEVEL" mode=smart speed=3 intro=0 newlog=2)
 [ "$WARM" = "1" ] && ARGS+=(warmup=1)
 [ -n "${HERO:-}" ] && ARGS+=(hero="$HERO")
 [ "${STAGED:-0}" = "1" ] && ARGS+=(warmstaged=1 warmonly=1 mode=watch)

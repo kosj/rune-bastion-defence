@@ -224,6 +224,7 @@ func _ready() -> void:
 		var s0: Vector2 = (paths[0] as LanePath).sample(2.0)
 		cam_rig.zoom = 21.0
 		cam_rig.target = Vector3(s0.x, 0, s0.y)
+		cine.portal_view(0.0)
 		cam_rig._pos = cam_rig.target
 		cine.story(story, func(): cine.level_intro(true), true)
 	else:
@@ -362,7 +363,7 @@ func _setup_environment(theme: String) -> void:
 	env.fog_enabled = true
 	env.fog_light_color = fog_col
 	env.fog_density = {"night": 0.004, "swamp": 0.0045, "necro": 0.0035, "ruins": 0.0036}.get(theme, 0.0022)
-	env.fog_sky_affect = 0.25
+	env.fog_sky_affect = 1.0  # past the edge of the map: the haze, not the grey under the horizon
 	env.adjustment_enabled = true
 	# (daylight maps looked pale and hazy next to the painted world map: more colour, a little more
 	# contrast on the bright ones; the dark regions keep their muted look)

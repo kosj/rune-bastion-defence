@@ -347,7 +347,10 @@ func _vertex_data(k: int, x: float, z: float, h: float, slope: float) -> Array:
 	var rock := smoothstep(0.5, 0.9, slope) * 0.9
 	var sand := 0.0
 	if land:
-		rock = smoothstep(0.5, 1.0, slope)
+		# (the grassy hills around the map only where they are truly steep: bare patches looked smeared)
+		var out := maxf(maxf(bounds.position.x - x, x - bounds.end.x), maxf(bounds.position.y - z, z - bounds.end.y))
+		var steep := lerpf(0.5, 1.15, smoothstep(0.0, 3.0, out))
+		rock = smoothstep(steep, steep + 0.5, slope)
 		var sd := _shore[k]
 		sand = smoothstep(1.7, 0.3, sd)
 		pw *= smoothstep(0.0, 0.7, sd)

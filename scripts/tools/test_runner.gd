@@ -224,6 +224,8 @@ func _process(delta: float) -> void:
 		ShaderWarmup.staged = args.get("warmstaged", "0") == "1"
 		await ShaderWarmup.run(LevelMain.I)
 		print("NEWTHING t=%.1f after-warmup" % t)
+		if args.get("newlog", "") == "2":
+			_watch_materials()
 		remove_meta("warm_busy")
 		if args.get("warmonly", "0") == "1":
 			# measuring the warm-up alone: one more frame drawn after it, then stop
@@ -293,7 +295,7 @@ func _process(delta: float) -> void:
 		get_tree().create_timer(0.5).timeout.connect(func(): print("ROTATED ", DisplayServer.window_get_size(), " ", get_window().size, " tall=", Game.tall))
 	var mode: String = args.get("mode", "auto")
 	if args.has("newlog") and LevelMain.I:
-		# newlog=1: print a line when something appears for the first time (enemy kind, tower
+		# newlog=1 (2 also names the node behind each new shader): print a line when something appears for the first time (enemy kind, tower
 		# type/level/mastery, hero skill...): marks for logs of first-use costs
 		var L := LevelMain.I
 		var seen: Dictionary = get_meta("newlog", {})
@@ -2045,3 +2047,24 @@ func _hero_check() -> void:
 		print("HEROCHECK   %s" % h)
 	print("HEROCHECK level %d %s at (%.1f, %.1f) %s" % [L.level_idx, L.def["id"], hp.x, hp.z, "clear" if hits.is_empty() else "%d overlaps" % hits.size()])
 	get_tree().quit()
+
+## newlog=2: name the node behind every engine shader made after the warm-up. A StandardMaterial3D
+## shares its shader with the others that have the same features, and the shader is freed with the
+## last of them: made again in battle, it compiles again (tools/perf/shader_compiles.sh counts it).
+func _watch_materials() -> void:
+	var known := {}
+	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		for m in ShaderWarmup.materials_of(n):
+			known[ShaderWarmup.shader_key(m)] = true
+	for key in ShaderWarmup.kept:
+		known[key] = true
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if not n is GeometryInstance3D:
+			return
+		await get_tree().process_frame
+		if not is_instance_valid(n):
+			return
+		for m in ShaderWarmup.materials_of(n):
+			if not known.has(ShaderWarmup.shader_key(m)):
+				known[ShaderWarmup.shader_key(m)] = true
+				print("NEWMAT t=%.1f %s (%s)" % [t, n.get_path() if n.is_inside_tree() else n.name, m.resource_path]))

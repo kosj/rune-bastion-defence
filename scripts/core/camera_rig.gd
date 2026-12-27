@@ -9,7 +9,9 @@ var target := Vector3.ZERO
 var zoom := 30.0
 var zoom_min := 16.0
 var zoom_max := 40.0
-var pitch_deg := 54.0
+const PITCH := 54.0
+var pitch_deg := PITCH
+var yaw_deg := 0.0  # cut-scenes only: play always looks north
 var bounds := Rect2(-30, -18, 60, 34)
 var input_enabled := true
 var free := false  # cut-scenes may frame spots outside the playable bounds
@@ -134,7 +136,8 @@ func _apply(rd: float) -> void:
 	_fit_aspect()
 	_pos = _pos.lerp(target, clampf(rd * 12.0, 0.0, 1.0)) if rd > 0.0 else target
 	var p := deg_to_rad(pitch_deg)
-	var off := Vector3(0, sin(p), cos(p)) * zoom
+	var y := deg_to_rad(yaw_deg)
+	var off := Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * zoom
 	var sh := Vector3.ZERO
 	if _shake > 0.0:
 		sh = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake * 0.35

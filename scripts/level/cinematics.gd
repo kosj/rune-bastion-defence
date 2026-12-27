@@ -109,6 +109,7 @@ func _finish(immediate := false) -> void:
 	lv.cam_rig.input_enabled = true
 	lv.cam_rig.free = false
 	if immediate:
+		_cam_level()
 		# no tweens: the tree may be about to pause (pause menu, app switch)
 		_top.anchor_bottom = 0.0
 		_bot.anchor_top = 1.0
@@ -147,7 +148,14 @@ func _cam_to(p: Vector3, zoom: float, t: float) -> Tween:
 	var tw := _rt().set_parallel(true)
 	tw.tween_property(lv.cam_rig, "target", Vector3(p.x, 0, p.z), t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(lv.cam_rig, "zoom", zoom, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(lv.cam_rig, "pitch_deg", CameraRig.PITCH, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(lv.cam_rig, "yaw_deg", 0.0, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	return tw
+
+func _cam_level() -> void:
+	lv.cam_rig.pitch_deg = CameraRig.PITCH
+	lv.cam_rig.yaw_deg = 0.0
+	lv.cam_rig.target.y = 0.0
 
 ## Stop whatever is running (victory / defeat / leaving the level).
 func abort() -> void:
@@ -167,6 +175,20 @@ func abort() -> void:
 func _path_point(p: LanePath, d: float) -> Vector3:
 	var s := p.sample(clampf(d, 0.0, p.length))
 	return Vector3(s.x, 0, s.y)
+
+## Low in front of the enemy portal, a little to its side: how the first visit opens (k = 0), turning
+## into the view of play as the camera flies off (k = 1).
+func portal_view(k: float) -> void:
+	var p: LanePath = lv.paths[0]
+	var t := p.sample(4.0) - p.sample(1.0)
+	var from := (t.normalized() + Vector2(0, 0.85)).normalized()
+	var cr := lv.cam_rig
+	cr.yaw_deg = lerpf(rad_to_deg(atan2(from.x, from.y)), 0.0, k)
+	cr.pitch_deg = lerpf(35.0, CameraRig.PITCH, k)
+	# the portal stands right of the middle, clear of the region's name (upright screens have no room)
+	var side := Vector3(cos(deg_to_rad(cr.yaw_deg)), 0.0, -sin(deg_to_rad(cr.yaw_deg)))
+	cr.target -= side * (0.0 if Game.tall else lerpf(3.6, 0.0, k))
+	cr.target.y = lerpf(2.0, 0.0, k)
 
 ## First visit: fly along the enemy road from the portal to the gate, then settle on the hero.
 ## Later visits keep the short zoom-in.
@@ -191,17 +213,19 @@ func level_intro(full: bool) -> void:
 	_saved_target = home
 	cr.zoom = 21.0
 	cr.target = _path_point(p, 1.5)
+	portal_view(0.0)
 	cr._pos = cr.target
 	var region := tr("제 %d 지역") % (lv.level_idx + 1)
 	_show_title(region, tr(def["name"]), tr(def["subtitle"]))
 	var dur := clampf(p.length / 13.0, 2.8, 4.4)
-	var t0 := 0.35
+	var t0 := 0.8
 	var gate := _path_point(p, p.length - 2.0)
 	_run([[t0 + dur, func(): _drop_card()], [t0 + dur + 1.15, func(): _end_intro(home)]], func(t: float):
 		if t < t0 + dur:
 			var k := smoothstep(0.0, 1.0, clampf((t - t0) / dur, 0.0, 1.0))
 			cr.target = _path_point(p, lerpf(1.5, p.length - 2.0, k))
 			cr.zoom = lerpf(21.0, 26.0, k)
+			portal_view(smoothstep(0.0, 0.55, k))
 		else:
 			var k2 := smoothstep(0.0, 1.0, clampf((t - t0 - dur) / 1.1, 0.0, 1.0))
 			cr.target = gate.lerp(home, k2)

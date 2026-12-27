@@ -23,6 +23,10 @@ const OVERVIEW_FRAMES := 2
 ## Measuring only (test_runner warmstaged=1): draw each group on its own frames and print a
 ## NEWTHING line before it, so tools/perf/glc_sum.py can say which group compiles what.
 static var staged := false
+## One material per engine shader the warm-up drew. The engine frees a StandardMaterial3D's shader
+## with the last material that uses it, and with it the compiled programs: a crest or a bolt made
+## again later in the battle would compile again. Holding one of each keeps them.
+static var kept := {}
 
 static func run(L: LevelMain) -> void:
 	if L == null or not is_instance_valid(L) or not L.is_inside_tree():
@@ -139,6 +143,7 @@ static func run(L: LevelMain) -> void:
 	omni.shadow_enabled = false
 	root.add_child(omni)
 	omni.global_position = spots[0] + Vector3(0, 3.0, 0)
+	_keep(L)
 	for i in LIT_FRAMES:
 		await tree.process_frame
 	if not _alive(L):
@@ -173,9 +178,11 @@ static func run(L: LevelMain) -> void:
 	if staged:
 		print("NEWTHING t=0.0 warm:overview")
 	var rig := L.cam_rig
-	var keep := [rig.target, rig.zoom, rig.free]
+	var keep := [rig.target, rig.zoom, rig.free, rig.pitch_deg, rig.yaw_deg]
 	var b: Rect2 = rig.bounds
 	rig.free = true
+	rig.pitch_deg = CameraRig.PITCH
+	rig.yaw_deg = 0.0
 	rig.target = Vector3(b.get_center().x, 0.0, b.get_center().y)
 	rig.zoom = maxf(b.size.x, b.size.y) * 1.5
 	rig._apply(0.0)
@@ -189,9 +196,12 @@ static func run(L: LevelMain) -> void:
 		rig.target = keep[0]
 		rig.zoom = keep[1]
 		rig.free = keep[2]
+		rig.pitch_deg = keep[3]
+		rig.yaw_deg = keep[4]
 		rig._apply(0.0)
 	# put everything back as it was
 	if _alive(L):
+		_keep(L)
 		for tw in towers:
 			if is_instance_valid(tw):
 				(tw as Tower).remove()
@@ -229,6 +239,45 @@ static func _stage(L: LevelMain, tree: SceneTree, label: String, world_before: D
 	print("NEWTHING t=0.0 " + label)
 	for i in LIT_FRAMES:
 		await tree.process_frame
+
+static func _keep(L: LevelMain) -> void:
+	for root in [L.world, L.fx]:
+		for n in (root as Node).find_children("*", "GeometryInstance3D", true, false):
+			for m: BaseMaterial3D in materials_of(n as GeometryInstance3D):
+				var key := shader_key(m)
+				if not kept.has(key):
+					kept[key] = m
+
+static var _switches: PackedStringArray = []
+## What decides which shader the engine writes for a material: its modes and flags and which
+## textures it has, not the colours and numbers.
+static func shader_key(m: BaseMaterial3D) -> String:
+	if _switches.is_empty():
+		for p in ClassDB.class_get_property_list("StandardMaterial3D"):
+			if p["type"] in [TYPE_BOOL, TYPE_INT] or (p["type"] == TYPE_OBJECT and str(p["name"]).contains("texture")):
+				_switches.append(p["name"])
+	var out := PackedStringArray([m.get_class()])
+	for p in _switches:
+		var v: Variant = m.get(p)
+		out.append(str(int(v != null)) if v == null or v is Object else str(int(v)))
+	return "/".join(out)
+
+## The engine materials (StandardMaterial3D) something is drawn with.
+static func materials_of(g: GeometryInstance3D) -> Array:
+	var out: Array = [g.material_override, g.material_overlay]
+	var mesh: Mesh = null
+	if g is MeshInstance3D:
+		mesh = (g as MeshInstance3D).mesh
+		for i in (g as MeshInstance3D).get_surface_override_material_count():
+			out.append((g as MeshInstance3D).get_surface_override_material(i))
+	elif g is CPUParticles3D:
+		mesh = (g as CPUParticles3D).mesh
+	elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+		mesh = (g as MultiMeshInstance3D).multimesh.mesh
+	if mesh:
+		for i in mesh.get_surface_count():
+			out.append(mesh.surface_get_material(i))
+	return out.filter(func(m: Variant) -> bool: return m is BaseMaterial3D)
 
 static func _alive(L: Object) -> bool:
 	return is_instance_valid(L) and L.is_inside_tree()
