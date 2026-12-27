@@ -117,6 +117,13 @@ static func meteor(to: Vector3, d: float, radius: float, delay: float) -> void:
 	p.dur = 0.85
 	p.arc = 0.0
 	p.t = -delay
+	molten(p, 0.95)
+	p.global_position = p.start
+	p._trail = molten_trail(p)
+	p.visible = delay <= 0.0
+
+## The look of molten rock in flight (the meteor spell, the lava thrown out of the lakes).
+static func molten(p: Node3D, size: float) -> void:
 	if _meteor_mat == null:
 		_meteor_mat = StandardMaterial3D.new()
 		_meteor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -128,18 +135,19 @@ static func meteor(to: Vector3, d: float, radius: float, delay: float) -> void:
 	# a painted lava boulder whose cracks glow, wrapped in a soft additive fire halo
 	var glow := MeshInstance3D.new()
 	var qm := QuadMesh.new()
-	qm.size = Vector2(2.4, 2.4)
+	qm.size = Vector2.ONE * 2.53 * size
 	glow.mesh = qm
 	glow.material_override = _meteor_mat
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.add_child(glow)
 	var rock := Assets.instance_glow("meteor", 2.2)
-	rock.scale = Vector3.ONE * 0.95
+	rock.scale = Vector3.ONE * size
 	p.add_child(rock)
-	# the trail starts orange (a white-hot head would bloom over the boulder) and stays behind it
-	p.global_position = p.start
-	p._trail = LevelMain.I.fx.trail(p, Color(1.0, 0.38, 0.08, 0.8), 0.75, false, Color(1.0, 0.62, 0.25, 0.55))
-	p.visible = delay <= 0.0
+
+## Its trail starts orange (a white-hot head would bloom over the boulder) and stays behind it.
+## Added once `p` is in place, or the first puffs appear at the origin.
+static func molten_trail(p: Node3D) -> CPUParticles3D:
+	return LevelMain.I.fx.trail(p, Color(1.0, 0.38, 0.08, 0.8), 0.75, false, Color(1.0, 0.62, 0.25, 0.55))
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:

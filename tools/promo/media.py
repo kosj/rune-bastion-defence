@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -13,6 +14,8 @@ SRC, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3].split(",") if len(sys.argv) > 3 else ["gif", "screens", "cover", "trailer"]
 LOGO = "tools/fonts/DelaGothicOne-Regular.ttf"
 UI = "assets/fonts/ui_black.ttf"
+COVER = (14, 74)  # 커버에 쓰는 프레임(초당 15장): 고블린이 달려들어 쓰러질 때까지
+COVER_STILL = 30  # 커버의 첫 프레임: 카엘이 고블린을 베는 순간
 GIF_MAX = 3_000_000  # itch.io가 권하는 커버 크기. 본문 GIF도 같은 기준으로 둡니다
 CREAM, GOLD, DARK = (250, 244, 232, 255), (255, 214, 120, 255), (30, 20, 14, 255)
 
@@ -20,6 +23,17 @@ CREAM, GOLD, DARK = (250, 244, 232, 255), (255, 214, 120, 255), (30, 20, 14, 255
 def scenes(kind):
     rows = [ln.split() for ln in open("tools/promo/scenes.txt", encoding="utf-8") if ln.startswith(kind + " ")]
     return [r[1] for r in rows]
+
+
+def option(name, key, default):
+    """scenes.txt의 그 장면 줄에 적힌 key=값"""
+    for ln in open("tools/promo/scenes.txt", encoding="utf-8"):
+        w = ln.split()
+        if len(w) > 2 and w[1] == name:
+            for o in w[3:]:
+                if o.startswith(key + "="):
+                    return o[len(key) + 1:]
+    return default
 
 
 def frames(name):
@@ -31,21 +45,25 @@ def ff(*a, **k):
 
 
 def gif(seq, out, w, h, step, fps):
-    """팔레트 하나로 GIF를 만들고, 상한을 넘으면 색과 프레임을 차례로 줄입니다."""
-    tmp = f"{SRC}/_gif"
-    for colors, st, dither in [(256, step, 3), (192, step, 4), (128, step, 5), (128, step * 4 // 3, 5), (96, step * 5 // 3, 5)]:
-        shutil.rmtree(tmp, ignore_errors=True)
-        os.makedirs(tmp)
-        for n, im in enumerate(seq(st)):
-            im.convert("RGB").resize((w, h), Image.LANCZOS).save(f"{tmp}/{n:04d}.png")
-        rate = str(fps * step / st)
-        ff("-framerate", rate, "-i", f"{tmp}/%04d.png", "-lavfi",
+    """팔레트 하나로 GIF를 만들고, 상한을 넘으면 색을, 그래도 넘으면 프레임을 줄입니다."""
+    tmp = f"{SRC}/_gif_{os.path.basename(out)}"
+    made = 0
+    for colors, st, dither in [(256, step, 3), (192, step, 4), (128, step, 5), (96, step, 5), (96, (step * 3 + 1) // 2, 5)]:
+        if st != made:
+            shutil.rmtree(tmp, ignore_errors=True)
+            os.makedirs(tmp)
+            for n, im in enumerate(seq(st)):
+                im.convert("RGB").resize((w, h), Image.LANCZOS).save(f"{tmp}/{n:04d}.png", compress_level=1)
+            made = st
+        rate = fps * step / st
+        ff("-framerate", str(rate), "-i", f"{tmp}/%04d.png", "-lavfi",
            f"split[a][b];[a]palettegen=max_colors={colors}:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale={dither}:diff_mode=rectangle",
            "-loop", "0", out)
         if os.path.getsize(out) <= GIF_MAX:
             break
     shutil.rmtree(tmp)
-    print(f"{out}: {os.path.getsize(out) / 1e6:.2f} MB, {colors} colours, {float(rate):.0f} fps")
+    mb = os.path.getsize(out) / 1e6
+    print(f"{out}: {mb:.2f} MB, {colors} colours, {rate:.0f} fps" + ("" if mb <= GIF_MAX / 1e6 else "  ** 상한을 넘음: 장면을 줄이세요"), flush=True)
 
 
 def text(d, xy, s, font, fill, stroke, anchor="la"):
@@ -78,23 +96,27 @@ def logo(w, h, tag):
     return lay.resize((w, h), Image.LANCZOS)
 
 
+def clip_gif(name):
+    fs = frames(name)
+    gif(lambda st: (Image.open(f) for f in fs[::st]), f"{OUT}/{name}.gif", 640, 360, 2, 15)
+
+
 def make_gifs():
-    for name in scenes("clip"):
-        fs = frames(name)
-        gif(lambda st, fs=fs: (Image.open(f) for f in fs[::st]), f"{OUT}/{name}.gif", 640, 360, 2, 15)
+    with ProcessPoolExecutor(3) as ex:
+        list(ex.map(clip_gif, scenes("clip")))
 
 
 def make_screens():
     for name in scenes("shot") + scenes("menu"):
         fs = sorted(glob.glob(f"{SRC}/{name}/f*.jpg") + glob.glob(f"{SRC}/{name}/f*.png"))
-        im = Image.open(fs[len(fs) * 3 // 5 if len(fs) > 1 else 0]).convert("RGB")
+        im = Image.open(fs[min(int(option(name, "pick", len(fs) * 3 // 5)), len(fs) - 1)]).convert("RGB")
         im.save(f"{OUT}/screens/{name}.jpg", quality=88, optimize=True)
         print(f"{OUT}/screens/{name}.jpg {im.size} {os.path.getsize(f'{OUT}/screens/{name}.jpg') // 1024} KB")
 
 
 def make_cover():
     lay = logo(630, 500, "TOWER DEFENSE  ·  FREE BROWSER DEMO")
-    fs = frames("cover")
+    fs = frames("cover")[COVER[0]:COVER[1]]
 
     def one(f):
         im = Image.open(f).convert("RGBA").resize((630, 500), Image.LANCZOS)
@@ -102,7 +124,7 @@ def make_cover():
         return im
 
     # 마우스를 올리기 전에는 첫 프레임만 보이므로 싸움이 한창인 장면에서 시작합니다
-    still = len(fs) // 2
+    still = COVER_STILL - COVER[0]
     order = fs[still:] + fs[:still]
 
     def seq(st):

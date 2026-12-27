@@ -14,7 +14,7 @@ one() {
   [ -f "$d/.done" ] && return 0
   case $kind in
     clip) tools/promo/record.sh "$d" "$level" 1280x720 rec_step=1 rec_len=5 "$@" ;;
-    shot) tools/promo/record.sh "$d" "$level" 1920x1080 rec_hud=1 rec_step=8 rec_len=1.4 "$@" ;;
+    shot) tools/promo/record.sh "$d" "$level" 1920x1080 rec_hud=1 rec_step=5 rec_len=1.7 "$@" ;;
     menu) mkdir -p "$d"; timeout 600 "${GODOT:-godot}" --path . --rendering-driver opengl3 --resolution 1920x1080 --fixed-fps 10 \
             res://scenes/test_runner.tscn -- mode=menu progress=1 hq=1 lang=en skip3d=1 max_t=7.5 shots="$d" tag=f "$@" ;;
     cover) timeout 900 "${GODOT:-godot}" --path . --rendering-driver opengl3 --resolution 1260x1000 --fixed-fps 30 \

@@ -1256,8 +1256,9 @@ func _selftest() -> void:
 	for txt: String in lines:
 		var wl := UI.ink(txt, 16)
 		UI.wrap_words(wl, 240.0)
-		for c in String(TranslationServer.translate(wl.text)):
-			if c >= "가" and c <= "힣":
+		var shown := String(TranslationServer.translate(wl.text))
+		for i in shown.length():
+			if shown.unicode_at(i) >= 0xAC00 and shown.unicode_at(i) <= 0xD7A3:  # a Hangul syllable
 				left += 1
 				break
 		wl.free()

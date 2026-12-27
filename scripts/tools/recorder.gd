@@ -185,6 +185,14 @@ func _act(L: LevelMain, what: String) -> void:
 				L.hero.level = maxi(L.hero.level, 3)
 				L.hero.skill2_cd = 0.0
 				L.hero.cast_skill2()
+		"lava":
+			# the eruption picks any enemy on the map: throw one at the walker nearest the picture's middle
+			var near: Enemy = null
+			for o: Enemy in L.enemies:
+				if o.alive and not o.flying and (near == null or o.global_position.distance_to(_at) < near.global_position.distance_to(_at)):
+					near = o
+			if near and L.region:
+				L.region._lava_bomb(L.region._ahead(near, 1.7))
 		"build":
 			args["ai"] = "off"  # (the AI closes any open menu)
 			L.gold = maxi(L.gold, 300)
@@ -194,6 +202,9 @@ func _act(L: LevelMain, what: String) -> void:
 				if not L.towers.has(i) and (best < 0 or _d(L, i) < _d(L, best)):
 					best = i
 			if best >= 0:
+				# the plot in the middle: near an edge the ring of buttons ends up under the bars
+				_at = Vector3(L.plots[best].x, 0, L.plots[best].y)
+				_hold(L)
 				L._select_plot(best)
 	print("REC %s at %.1f" % [what, _t])
 

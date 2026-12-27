@@ -278,16 +278,17 @@ func _lava_bomb(at: Vector3) -> void:
 					bd = c.distance_to(at)
 					from = c
 	L.fx.telegraph(at, 2.0, 1.6, Color(1.0, 0.4, 0.12))
-	var sh := Assets.instance_glow("p_bomb", 1.2, Color(1.0, 0.45, 0.15))
-	sh.scale = Vector3.ONE * 1.5
+	var sh := Node3D.new()
 	L.world.add_child(sh)
 	sh.global_position = from
-	var tail := L.fx.trail(sh, Color(1.0, 0.5, 0.15), 0.6, true)
+	Projectile.molten(sh, 0.85)
+	var tail := Projectile.molten_trail(sh)
 	L.fx.spray(from, 1.6, Color(1.0, 0.5, 0.15), true).one_shot = true
 	Audio.play("meteor_cast", -8.0, 0.1, 2)
 	var h := 7.0 + from.distance_to(at) * 0.2
 	var fly := func(k: float) -> void:
 		sh.global_position = from.lerp(at, k) + Vector3(0, sin(k * PI) * h, 0)
+		sh.rotation = Vector3(k * 7.0, 0.0, k * 3.0)
 	var tw := sh.create_tween()
 	tw.tween_method(fly, 0.0, 1.0, 1.6)
 	tw.tween_callback(func() -> void:
