@@ -45,10 +45,10 @@ def ff(*a, **k):
 
 
 def gif(seq, out, w, h, step, fps):
-    """팔레트 하나로 GIF를 만들고, 상한을 넘으면 색을, 그래도 넘으면 프레임을 줄입니다."""
+    """팔레트 하나로 GIF를 만들고, 상한을 넘으면 색과 압축 손실(gifsicle)을, 그래도 넘으면 프레임을 줄입니다."""
     tmp = f"{SRC}/_gif_{os.path.basename(out)}"
     made = 0
-    for colors, st, dither in [(256, step, 3), (192, step, 4), (128, step, 5), (96, step, 5), (96, (step * 3 + 1) // 2, 5)]:
+    for colors, lossy, st in [(256, 0, step), (224, 25, step), (192, 45, step), (160, 65, step), (128, 90, step), (128, 90, (step * 3 + 1) // 2)]:
         if st != made:
             shutil.rmtree(tmp, ignore_errors=True)
             os.makedirs(tmp)
@@ -57,13 +57,15 @@ def gif(seq, out, w, h, step, fps):
             made = st
         rate = fps * step / st
         ff("-framerate", str(rate), "-i", f"{tmp}/%04d.png", "-lavfi",
-           f"split[a][b];[a]palettegen=max_colors={colors}:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale={dither}:diff_mode=rectangle",
+           f"split[a][b];[a]palettegen=max_colors={colors}:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
            "-loop", "0", out)
+        if lossy:
+            subprocess.run(["gifsicle", "-O3", f"--lossy={lossy}", "-b", out], check=True, stderr=subprocess.DEVNULL)
         if os.path.getsize(out) <= GIF_MAX:
             break
     shutil.rmtree(tmp)
     mb = os.path.getsize(out) / 1e6
-    print(f"{out}: {mb:.2f} MB, {colors} colours, {rate:.0f} fps" + ("" if mb <= GIF_MAX / 1e6 else "  ** 상한을 넘음: 장면을 줄이세요"), flush=True)
+    print(f"{out}: {mb:.2f} MB, {colors} colours, lossy {lossy}, {rate:.0f} fps" + ("" if mb <= GIF_MAX / 1e6 else "  ** 상한을 넘음: 장면을 줄이세요"), flush=True)
 
 
 def text(d, xy, s, font, fill, stroke, anchor="la"):
@@ -97,13 +99,14 @@ def logo(w, h, tag):
 
 
 def clip_gif(name):
-    fs = frames(name)
-    gif(lambda st: (Image.open(f) for f in fs[::st]), f"{OUT}/{name}.gif", 640, 360, 2, 15)
+    a, b = map(int, option(name, "gif", "0:150").split(":"))
+    fs = frames(name)[a:b]
+    gif(lambda st: (Image.open(f) for f in fs[::st]), f"{OUT}/{name}.gif", 540, 304, 2, 15)
 
 
 def make_gifs():
     with ProcessPoolExecutor(3) as ex:
-        list(ex.map(clip_gif, scenes("clip")))
+        list(ex.map(clip_gif, [n for n in scenes("clip") if option(n, "gif", "") != "no"]))
 
 
 def make_screens():
@@ -197,7 +200,7 @@ def make_trailer():
         put(im)
     secs = n / FPS
     ff("-framerate", str(FPS), "-i", f"{tmp}/%05d.jpg", "-i", "assets/audio/music/battle.ogg", "-t", f"{secs:.2f}",
-       "-af", f"afade=t=in:d=0.4,afade=t=out:st={secs - 2.5:.2f}:d=2.5", "-c:v", "libx264", "-preset", "slow", "-crf", "21",
+       "-af", f"afade=t=in:d=0.4,afade=t=out:st={secs - 2.5:.2f}:d=2.5", "-c:v", "libx264", "-preset", "slow", "-crf", "26",
        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", f"{OUT}/trailer.mp4")
     shutil.rmtree(tmp)
     print(f"{OUT}/trailer.mp4: {secs:.0f}s, {os.path.getsize(f'{OUT}/trailer.mp4') / 1e6:.1f} MB")

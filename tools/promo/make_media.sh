@@ -2,7 +2,7 @@
 # 상점 페이지와 Devlog 그림을 만듭니다: docs/itch/media의 GIF, 스크린샷, 커버, 짧은 영상.
 #   DISPLAY=:77 tools/promo/make_media.sh <임시 폴더> [동시 실행 수, 기본 2]
 # 이미 찍은 장면(임시 폴더에 끝까지 있는 것)은 건너뜁니다. 한 장면만 다시 찍으려면 그 폴더를 지웁니다.
-# GPU가 없으면 장면 하나에 3분쯤 걸립니다. ffmpeg와 Pillow가 필요합니다.
+# GPU가 없으면 장면 하나에 3분쯤 걸립니다. ffmpeg, gifsicle, Pillow가 필요합니다.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export TMP_REC=${1:?임시 폴더를 주세요}; J=${2:-2}

@@ -2,13 +2,14 @@
 # clip <이름> <지역 0-10> <녹화 옵션>    5초, GIF와 영상에 씀(화면 표시 없음)
 # shot <이름> <지역 0-10> <녹화 옵션>    1920x1080 스크린샷(게임 화면 그대로)
 # menu <이름> - <메뉴 옵션>              메뉴 화면 스크린샷
+# clip의 gif=<처음>:<끝>은 GIF로 만들 프레임(초당 30장), gif=no는 영상에만 씀
 # shot의 pick=<번호>는 찍은 열 장 가운데 쓸 것(0부터). 나머지 옵션은 scripts/tools/recorder.gd와 test_runner.gd 머리말
-clip boss_troll 4 rec_when=boss:0.42 rec_cam=boss rec_zoom=21 rec_do=come:0,hero:0.6,reinforce:0.3,meteor:2.4
-clip siege 9 rec_when=n:12 rec_wave=10 rec_zoom=23 rec_do=meteor:0.8,come:1.6,hero:2.0
-clip harbor 8 rec_when=phen rec_after=4.2 rec_wave=6 rec_cam=xy:5:9 rec_zoom=27
-clip lava 5 rec_when=phen rec_after=9 rec_wave=9 rec_cam=xy:10:1 rec_zoom=25 rec_do=lava:0.1,reinforce:0.4,lava:2.2
-clip moonwood 3 rec_when=n:9 rec_wave=8 rec_zoom=21 rec_do=meteor:0.6,come:1.8,hero:2.2 hero=sera
-clip lich 7 rec_when=boss:0.33 rec_cam=boss rec_zoom=21 rec_do=come:0,hero:0.5,reinforce:0.2,meteor:2.6 hero=aldric
+clip boss_troll 4 rec_when=boss:0.42 rec_cam=boss rec_zoom=21 rec_do=come:0,hero:0.6,reinforce:0.3,meteor:2.4 gif=18:138
+clip siege 9 rec_when=n:12 rec_wave=10 rec_zoom=23 rec_do=meteor:0.8,come:1.6,hero:2.0 gif=no
+clip harbor 8 rec_when=phen rec_after=4.2 rec_wave=6 rec_cam=xy:5:9 rec_zoom=27 gif=14:112
+clip lava 5 rec_when=phen rec_after=9 rec_wave=9 rec_cam=xy:10:1 rec_zoom=25 rec_do=lava:0.1,reinforce:0.4,lava:2.2 gif=4:124
+clip moonwood 3 rec_when=n:9 rec_wave=8 rec_zoom=21 rec_do=meteor:0.6,come:1.8,hero:2.2 hero=sera gif=10:112
+clip lich 7 rec_when=boss:0.33 rec_cam=boss rec_zoom=21 rec_do=come:0,hero:0.5,reinforce:0.2,meteor:2.6 hero=aldric gif=no
 shot 01_capital 9 rec_when=n:12 rec_wave=10 rec_zoom=34 rec_do=meteor:0.1,come:0.2,hero:0.4
 shot 02_troll_lord 4 rec_when=boss:0.42 rec_cam=boss rec_zoom=23 rec_do=come:0,hero:0.2,reinforce:0.1
 shot 03_storm_harbor 8 rec_when=phen rec_after=5 rec_wave=6 rec_cam=xy:4:8 rec_zoom=31
