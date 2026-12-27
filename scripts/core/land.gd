@@ -222,7 +222,10 @@ void fragment() {
 	col *= 0.8 + b * 0.4;
 	col += web * (shallow * 0.55 + 0.012) * mix(1.0, 0.45, smoothstep(0.0, reach, sd)) * (1.0 - scum * 0.75);
 	// foam along the shore, and bands of surf rolling in on the sea
-	float foam = fall(0.12, 0.62, sd + (c2 - 0.5) * 1.1 + sin(TIME * 0.9 + a * 9.0) * 0.12);
+	// (a thin rim, and a broken line lapping just off it)
+	float lap = sd + (c2 - 0.5) * 0.7 + sin(TIME * 0.9 + a * 9.0) * 0.08;
+	float foam = fall(0.04, 0.34, lap) * 0.9;
+	foam = max(foam, (1.0 - smoothstep(0.03, 0.12, abs(lap - 0.62))) * smoothstep(0.45, 0.62, a) * 0.6);
 	if (surf > 0.0) {
 		float ph = sd * 1.5 + TIME * 0.75 + (a - 0.5) * 5.0;
 		foam = max(foam, smoothstep(0.86, 0.99, sin(ph)) * fall(0.6, 5.5, sd) * smoothstep(0.42, 0.6, c2 + 0.12) * surf);

@@ -361,27 +361,32 @@ static func _reeds(L: LevelMain, rng: RandomNumberGenerator) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r2 := RandomNumberGenerator.new()
 	r2.seed = 5
-	for i in 9:
+	# both windings with the same upward normal: a double-sided material turns the normal of the
+	# back over, and half of the blades came out nearly black
+	var tri := func(v: Array, n: Array, c: Array) -> void:
+		for k: int in [0, 1, 2, 0, 2, 1]:
+			st.set_normal(n[k])
+			st.set_color(c[k])
+			st.add_vertex(v[k])
+	var up := [Vector3.UP, Vector3.UP, Vector3.UP]
+	for i in 11:
 		var a := r2.randf() * TAU
 		var o := Vector3(cos(a), 0, sin(a)) * r2.randf_range(0.05, 0.42)
 		var lean := Vector3(cos(a), 0, sin(a)) * r2.randf_range(0.08, 0.3)
-		var h := r2.randf_range(0.8, 1.5)
-		var sd := Vector3(-sin(a), 0, cos(a)) * 0.05
-		for v in [[o - sd, 0.55], [o + sd, 0.55], [o + lean + Vector3(0, h, 0), 1.1]]:
-			st.set_normal(Vector3.UP)
-			st.set_color(Color(0.42, 0.58, 0.24) * float(v[1]))
-			st.add_vertex(v[0])
-		if i % 3 == 0:
+		var h := r2.randf_range(0.7, 1.35)
+		var sd := Vector3(-sin(a), 0, cos(a)) * 0.065
+		var g := Color(0.5, 0.66, 0.26) * r2.randf_range(0.85, 1.1)
+		tri.call([o - sd, o + sd, o + lean + Vector3(0, h, 0)], up, [g * 0.6, g * 0.6, g * 1.2])
+		if i % 4 == 0:
 			var c := o + lean * 0.7 + Vector3(0, h * 0.86, 0)
+			var col := Color(0.55, 0.35, 0.18)
 			for k in 4:
-				var b0 := k * PI * 0.5
-				var b1 := b0 + PI * 0.5
-				var p0 := Vector3(cos(b0), 0, sin(b0)) * 0.07
-				var p1 := Vector3(cos(b1), 0, sin(b1)) * 0.07
-				for v in [c + p0, c + p1, c + p0 + Vector3(0, 0.34, 0), c + p1, c + p1 + Vector3(0, 0.34, 0), c + p0 + Vector3(0, 0.34, 0)]:
-					st.set_normal((v - c).normalized())
-					st.set_color(Color(0.4, 0.24, 0.12))
-					st.add_vertex(v)
+				var p0 := Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5)) * 0.055
+				var p1 := Vector3(cos((k + 1) * PI * 0.5), 0, sin((k + 1) * PI * 0.5)) * 0.055
+				var top := Vector3(0, 0.3, 0)
+				var n := ((p0 + p1).normalized() + Vector3.UP).normalized()
+				tri.call([c + p0, c + p1, c + p0 + top], [n, n, n], [col, col, col])
+				tri.call([c + p1, c + p1 + top, c + p0 + top], [n, n, n], [col, col, col])
 	var xf: Array = []
 	for p: Vector2 in clumps:
 		var s := rng.randf_range(0.75, 1.2)
@@ -389,7 +394,6 @@ static func _reeds(L: LevelMain, rng: RandomNumberGenerator) -> void:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 0.9
 	_multi(L, st.commit(), xf, [], m, "Reeds")
 

@@ -1161,7 +1161,7 @@ func _show_range(p: Vector3, r: float, c := Color(1.0, 0.85, 0.35)) -> void:
 	(range_ring.material_override as ShaderMaterial).set_shader_parameter("col", c)
 
 ## Room the hero keeps around its spot: no prop is scattered inside it.
-const HERO_CLEAR := 1.6
+const HERO_CLEAR := 2.1
 var _hero_at := Vector2.INF
 
 ## Where the hero appears: the level's `hero_start`, moved to the nearest spot that is clear of
