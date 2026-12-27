@@ -558,6 +558,7 @@ func _process(delta: float) -> void:
 		_shots_at.pop_front()
 		if args.get("overview", "0") == "1" and LevelMain.I:
 			var b: Rect2 = LevelMain.I.cam_rig.bounds
+			LevelMain.I.cam_rig.free = float(args.get("zoom", "40")) > 54.0  # (further out than play allows)
 			LevelMain.I.cam_rig.zoom = float(args.get("zoom", "40"))
 			LevelMain.I.cam_rig.target = Vector3(b.get_center().x, 0, b.get_center().y)
 			LevelMain.I.cam_rig._pos = LevelMain.I.cam_rig.target
@@ -1904,7 +1905,7 @@ func _hero_check() -> void:
 			continue  # the hero's own clearing
 		if d2 < k.z:
 			hits.append("keep-out area (r %.1f) at %.1f m" % [k.z, d2])
-	if L.terrain.in_river(hp.x, hp.z):
+	if L.terrain.in_water(hp.x, hp.z):
 		hits.append("river")
 	var box := AABB(hp - Vector3(foot, -0.05, foot), Vector3(foot * 2.0, 1.9, foot * 2.0))
 	var skip := {L.terrain: true, L.hero: true}

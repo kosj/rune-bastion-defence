@@ -146,7 +146,10 @@ func _ready() -> void:
 	keep.append(Vector3(endp.x, endp.y, 6.0))
 	terrain = Terrain.new()
 	add_child(terrain)
-	terrain.setup(paths, plots, def["theme"], bounds, keep, def.get("river_x", INF))
+	var land := Land.of(def["id"])
+	if land and land.d.has("road"):
+		terrain.road_tex = "terrain_%s" % land.d["road"]
+	terrain.setup(paths, plots, def["theme"], bounds, keep, land)
 	_place_landmarks()
 	_place_plots()
 	_place_vignette(bounds)
@@ -385,6 +388,7 @@ const DARK_FILL := {
 }
 
 func _auto_plots(n: int, bounds: Rect2) -> Array:
+	var land := Land.of(def["id"])
 	var cands := []
 	var x := bounds.position.x + 2.0
 	while x <= bounds.end.x - 2.0:
@@ -408,8 +412,12 @@ func _auto_plots(n: int, bounds: Rect2) -> Array:
 				var endp: Vector2 = (paths[0] as LanePath).pts[(paths[0] as LanePath).pts.size() - 1]
 				if endp.distance_to(p) < 9.0:
 					ok = false
-				if def.has("river_x") and absf(p.x - float(def["river_x"])) < 5.0:
-					ok = false
+				if ok and land:
+					for w in land.waters.size():
+						if float(land.waters[w]["y"]) < 1.0 and land.water_dist(w, p.x, p.y, dmin) < 2.3:
+							ok = false
+					if land.rise(p.x, p.y, dmin) > 0.5 and Land.dist(land.highs[0]["s"], p.x, p.y, dmin) < -1.5:
+						ok = false
 				if ok:
 					cands.append([score + randf() * 0.01, p])
 			z += 1.0
@@ -457,21 +465,38 @@ func _place_landmarks() -> void:
 		q.position = PORTAL_HOLE
 		portal.add_child(q)
 		_landmark_light(portal, PORTAL_HOLE + Vector3(0, 0, 1.2), Color(0.7, 0.3, 1.0), 2.2 if def["theme"] in ["night", "swamp", "necro"] else 1.0)
-	# bridges where paths cross the river
-	if def.has("river_x"):
-		var rx: float = def["river_x"]
-		for p in paths:
-			var plp: LanePath = p
-			for i in plp.pts.size():
-				var q := plp.pts[i]
-				if absf(q.x - rx - sin(q.y * 0.15) * 1.5) < 0.3:
-					var tg := plp.tangent(i * LanePath.STEP)
+	_place_bridges()
+
+## A bridge (or several in a row) wherever a road crosses water.
+func _place_bridges() -> void:
+	if terrain.land == null:
+		return
+	var done: Array = []
+	for lp: LanePath in paths:
+		var from := -1.0
+		for i in lp.pts.size():
+			var q := lp.pts[i]
+			var wet := terrain.shore_dist(q.x, q.y) < 0.35
+			if wet and from < 0.0:
+				from = i * LanePath.STEP
+			if (not wet or i == lp.pts.size() - 1) and from >= 0.0:
+				var to := i * LanePath.STEP
+				var span := to - from + 1.6
+				var n := maxi(1, ceili(span / 8.6))
+				for k in n:
+					var at := lerpf(from - 0.8, to + 0.8, (k + 0.5) / n)
+					var c := lp.sample(at)
+					if done.any(func(o: Vector2) -> bool: return o.distance_to(c) < 3.0):
+						continue
+					done.append(c)
+					var tg := lp.sample(at + span / n * 0.5) - lp.sample(at - span / n * 0.5)
 					var br := Assets.instance("bridge")
 					world.add_child(br)
-					br.position = Vector3(q.x, 0.0, q.y)
+					br.position = Vector3(c.x, 0.0, c.y)
 					br.rotation.y = atan2(tg.x, tg.y) - PI * 0.5
-					br.scale = Vector3(1.2, 1.15, 1.25)
-					break
+					br.scale = Vector3(clampf(span / n / 8.0, 0.9, 1.25), 1.15, 1.25)
+					_theme_overlay(br)
+				from = -1.0
 
 const PORTAL_HOLE := Vector3(0.0, 2.25, 0.55)
 
@@ -504,7 +529,7 @@ func _event_spot(lp: LanePath, along: float, bounds: Rect2, plot_r := 3.8) -> Ve
 		for dist in [4.0, 4.8, 5.6, 6.4]:
 			for sg in [1.0, -1.0]:
 				var p: Vector2 = q + side * dist * sg
-				if not inner.has_point(p) or terrain.in_river(p.x, p.y) or terrain.path_dist(p.x, p.y) < 3.2:
+				if not inner.has_point(p) or terrain.in_water(p.x, p.y) or terrain.path_dist(p.x, p.y) < 3.2:
 					continue
 				if terrain.height_at(p.x, p.y) > 2.5:
 					continue
@@ -787,7 +812,7 @@ func _vignette_spot(bounds: Rect2, r: float) -> Vector2:
 			var p := Vector2(gx, gz)
 			gz += 1.5
 			var pd := terrain.path_dist(p.x, p.y)
-			if pd < r + 1.6 or terrain.in_river(p.x, p.y) or p.distance_to(home) < r + 3.0:
+			if pd < r + 1.6 or terrain.shore_dist(p.x, p.y) < r + 0.8 or p.distance_to(home) < r + 3.0:
 				continue
 			var pl_d := 99.0
 			for pl in plots:
@@ -1141,7 +1166,7 @@ func _hero_spot(bounds: Rect2) -> Vector2:
 		for i in n:
 			var a := TAU * float(i) / float(n)
 			var p := want + Vector2(cos(a), sin(a)) * r
-			if not inner.has_point(p) or terrain.in_river(p.x, p.y):
+			if not inner.has_point(p) or terrain.in_water(p.x, p.y):
 				continue
 			var ok := true
 			for pl in plots:
@@ -1477,7 +1502,7 @@ func _on_tap(sp: Vector2) -> void:
 			_select_plot(best)
 		return
 	if selection.get("kind", "") == "hero" and hero and hero.alive:
-		if terrain.in_river(gp.x, gp.z) and terrain.path_dist(gp.x, gp.z) > 2.0:
+		if terrain.in_water(gp.x, gp.z) and terrain.path_dist(gp.x, gp.z) > 2.0:
 			return
 		var b: Rect2 = cam_rig.bounds
 		gp.x = clampf(gp.x, b.position.x, b.end.x)
