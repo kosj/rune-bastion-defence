@@ -76,7 +76,7 @@ threading.Thread(target=serve, args=(PORTAL, Portal, "127.0.0.1"), daemon=True).
 async def main():
     fails = []
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True,
+        b = await p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), headless=True,
                                     args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
                                           "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"])
         ctx = await b.new_context(viewport={"width": W, "height": H}, locale="en-US")

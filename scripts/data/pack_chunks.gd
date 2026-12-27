@@ -13,8 +13,9 @@ class_name PackChunks
 ##   towers index_towers.pck     tower levels 2-3 (upgrades), the troll and his club: completes the
 ##                               3D title
 ##   world  index_world.pck      everything else: later enemies (and the shieldbearer's shield),
-##                               the bridge and the cobblestones, bosses, the other heroes (Aldric with his title picture: the menu
-##                               chunk is at its cap; the title shows Kael's picture until then)
+##                               the bridge and the cobblestones, bosses and their fanfare, the
+##                               other heroes (Aldric with his title picture: the menu chunk is at
+##                               its cap; the title shows Kael's picture until then)
 ##
 ## Rules (checked by tools/split_pck.py and tools/check_chunks.sh):
 ## - a chunk may only refer to assets of the same or an earlier chunk;
@@ -25,6 +26,7 @@ class_name PackChunks
 ## Keep core small: every byte in it delays the title screen on a first visit. budget_mb caps the
 ## desktop chunks (MB, uncompressed); split_pck.py fails the build when one grows past its cap.
 ## stage1 went from 40 to 41 when Kael's model was regenerated at 40k triangles (12k before, +0.8 MB).
+## The distance meshes (assets/lods, +1.5 MB) fit because split_pck.py re-encodes the lossless textures.
 
 const DATA := {
 	# CHUNKS-JSON-BEGIN
@@ -58,7 +60,8 @@ const DATA := {
 			"assets/models/w_hammer*", "assets/models/w_pshield*", "assets/ui/backdrop/menu_aldric.*",
 			"assets/models/bridge*", "assets/textures/terrain_cobble*",
 			"assets/audio/music/battle_dark.*", "assets/audio/music/battle_river.*",
-			"assets/audio/music/battle_night.*", "assets/audio/music/boss.*"
+			"assets/audio/music/battle_night.*", "assets/audio/music/boss.*",
+			"assets/audio/sfx/boss_intro.*"
 		]
 	},
 	"first_battle": {"level": 0, "hero": "kael", "needs": ["menu", "stage1"]},

@@ -9,9 +9,11 @@ cd "$(dirname "$0")/.."
 out=${1:?새 임시 폴더를 주세요}; levels=${2:-"0 1 2 3 4 5 6 7 8 9 10"}
 mkdir -p "$out"
 for i in $levels; do
+  # 그 지역을 알아볼 곳이 그림에 들어오게: 큰 폭포(7번째 지역), 바다와 습격선(9번째 지역)
+  look=""; case $i in 6) look="focus=xy:-5:-8";; 8) look="focus=xy:4:9";; esac
   timeout 900 "${GODOT:-godot}" --path . --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 5 \
     res://scenes/test_runner.tscn -- mode=shots level=$i intro=0 hud=0 nowave=1 upgrade=2 overview=1 zoom=31 \
-    shot_times=4.2 max_t=4.4 shots="$out" tag=l$i > "$out/l$i.log" 2>&1 || true
+    shot_times=4.2 max_t=4.4 shots="$out" tag=l$i $look > "$out/l$i.log" 2>&1 || true
   python3 - "$out/l${i}_00.png" "assets/ui/level_$i.png" <<'PY'
 import math, sys
 from PIL import Image, ImageStat

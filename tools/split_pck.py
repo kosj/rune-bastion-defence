@@ -1,5 +1,5 @@
 """Split an exported Godot pack into download chunks (scripts/data/pack_chunks.gd).
-Usage: split_pck.py <exported.pck> [--manifest scripts/data/pack_chunks.gd]
+Usage: split_pck.py <exported.pck> [--manifest scripts/data/pack_chunks.gd] [--fast]
 
 <name>.pck is rewritten as the core chunk; every other chunk is written as <name>_<chunk>.pck.
 The page downloads them in the manifest's order (core first: the title screen needs only core)
@@ -11,13 +11,18 @@ together with the imported files it points at. Everything else (scripts, scenes,
 stays in core. The script refuses to write the packs when a file refers by path to an asset of a
 later chunk (it would fail to load before that chunk is mounted). The pack layout (header,
 16-byte data alignment, directory at the end) is copied from the input, so the output matches
-what this Godot version writes."""
+what this Godot version writes.
+
+Lossless textures are written again smaller on the way (tools/recompress.py, under a minute);
+--fast skips that."""
 import fnmatch
 import json
 import os
 import re
 import struct
 import sys
+
+import recompress
 
 # files that may name assets of any chunk: compiled scripts build paths at run time, the UID
 # cache and the class cache list every file of the project
@@ -114,6 +119,8 @@ def main():
     man = load_manifest(man_path)
     order = man["order"]
     header, entries = read_pack(src)
+    if "--fast" not in sys.argv:
+        recompress.shrink(entries)
     by_path = {e["path"]: e for e in entries}
     owner = {}       # pack path -> chunk
     names = {c: set() for c in order}  # chunk -> source file names (for the reference check)

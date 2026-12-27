@@ -84,6 +84,7 @@ jobs:
           else
             echo "::warning::no size-optimized engine template; exporting with the official one"
           fi
+          pip install --quiet pillow  # tools/recompress.py
           bash tools/build_web.sh
           test -f build/web_hosted/index.html
           # core packs + download chunks (tools/split_pck.py, scripts/data/pack_chunks.gd)
