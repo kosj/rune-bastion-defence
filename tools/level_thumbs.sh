@@ -13,7 +13,7 @@ for i in $levels; do
   look=""; case $i in 6) look="focus=xy:-5:-8";; 8) look="focus=xy:4:9";; esac
   timeout 900 "${GODOT:-godot}" --path . --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 5 \
     res://scenes/test_runner.tscn -- mode=shots level=$i intro=0 hud=0 nowave=1 upgrade=2 overview=1 zoom=31 \
-    shot_times=4.2 max_t=4.4 shots="$out" tag=l$i $look > "$out/l$i.log" 2>&1 || true
+    shot_times=4.2 max_t=5.2 shots="$out" tag=l$i $look > "$out/l$i.log" 2>&1 || true
   python3 - "$out/l${i}_00.png" "assets/ui/level_$i.png" <<'PY'
 import math, sys
 from PIL import Image, ImageStat

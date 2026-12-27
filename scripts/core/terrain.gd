@@ -166,7 +166,8 @@ func _raw_height(x: float, z: float, pd: float) -> float:
 	var dz := maxf(maxf(bounds.position.y - 2.0 - z, z - bounds.end.y - 2.0), 0.0)
 	var edge := maxf(dx, dz)
 	if edge > 0.0:
-		h += smoothstep(0.0, 12.0, edge) * (3.5 + noise.get_noise_2d(x * 2.0, z * 2.0) * 2.5)
+		# (a road leaves through a wide saddle: a steep cut there showed as a smear of bare rock)
+		h += smoothstep(0.0, 12.0, edge) * (3.5 + noise.get_noise_2d(x * 2.0, z * 2.0) * 2.5) * smoothstep(1.5, 12.0, pd)
 	# path & plots flatten
 	var flat := smoothstep(5.0, 1.5, pd)
 	var open := smoothstep(2.6, 4.6, pd)  # cliffs keep off roads, plots and set pieces
