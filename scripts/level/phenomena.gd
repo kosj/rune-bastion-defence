@@ -103,13 +103,14 @@ func on_kill(e: Enemy) -> void:
 	_n += 1
 	var lp := e.path
 	var at := e.dist
+	var lane := e.lane
 	var p := e.global_position
 	L.fx.rune_circle(p + Vector3(0, 0.08, 0), Color(0.5, 1.0, 0.7), 1.6, 1.0)
 	get_tree().create_timer(1.0, false).timeout.connect(func() -> void:
 		if not is_instance_valid(L) or not L.is_inside_tree() or L.state != "playing":
 			return
 		var s := L.spawn_enemy_at("skeleton", lp, maxf(at - 0.5, 0.5))
-		s.lane = e.lane if is_instance_valid(e) else 0.0
+		s.lane = lane
 		L.fx.soul(s.aim_point(), Color(0.6, 1.0, 0.75)))
 
 # ---------------------------------------------------------------- its course
@@ -329,6 +330,7 @@ func _broadside() -> void:
 		var tail := L.fx.trail(ball, Color(0.5, 0.5, 0.5), 0.5, true)
 		var fly := func(q: float) -> void:
 			ball.global_position = from.lerp(at + Vector3(0, 1.6, 0), q) + Vector3(0, sin(q * PI) * 7.0, 0)
+		var tid := tw.get_instance_id()  # the tower may be sold before the shot lands
 		var an := ball.create_tween()
 		an.tween_method(fly, 0.0, 1.0, 1.5)
 		an.tween_callback(func() -> void:
@@ -337,8 +339,9 @@ func _broadside() -> void:
 			L.fx.explosion(at + Vector3(0, 1.8, 0), 0.8)
 			L.cam_rig.shake(0.25)
 			Audio.play("boom", -4.0, 0.12, 2)
-			if is_instance_valid(tw):
-				tw.jam(5.0))
+			var hit := instance_from_id(tid) as Tower
+			if hit and not hit.is_queued_for_deletion():
+				hit.jam(5.0))
 
 const SHIP_REACH := 12.0
 

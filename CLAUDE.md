@@ -13,6 +13,7 @@ Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스�
   - `tools/check_chunks.sh`: 화면이 기다리지 않는 청크의 에셋을 부르는지
   - `tools/check_sheets.sh`: 모든 팝업이 닫기 버튼·바깥 탭·Esc로 닫히는지(가로·세로)
   - `tools/check_spawn.sh`: 레벨마다 영웅 시작 위치가 부지·강·소품과 겹치지 않는지
+  - `tools/check_land.sh`: 부지가 평평한 마른땅이고 길 옆인지, 소품이 부지·길을 막지 않는지, 영웅이 물과 절벽을 돌아가는지
   - 셀프 테스트: `test_runner.tscn -- selftest=1`
   - AI 플레이: `LEVELS="0 4 8" tools/balance.sh smart 0`
   - 밸런스 곡선: `tools/check_balance.sh`(웨이브가 `docs/BALANCE.md`의 곡선을 따르는지)
@@ -24,7 +25,11 @@ Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스�
 - 완성도 점검표: `docs/QUALITY.md`(같은 기준으로 전후 점수와 남은 것)
 - 화면 확인: `DISPLAY=:77 godot --path . --rendering-driver opengl3 --resolution 1600x900 res://scenes/test_runner.tscn -- mode=shots ...`(옵션은 `scripts/tools/test_runner.gd` 머리말)
 
+- 지역 현상 보기: `test_runner.tscn -- mode=shots level=2 phen=0.5 shot_times=8`(셋째 웨이브를 바로 불러 현상을 일으킴)
+
 ## 지켜야 할 규칙
+- **지역을 바꿀 때**는 `docs/LEVELS.md`를 봅니다: 지형 `scripts/data/land_data.gd`, 부지와 룬 `DB.LEVELS[..]["plots"]`, 현상 `DB.PHENOMENA` + `scripts/level/phenomena.gd`. 고친 뒤 `tools/check_land.sh`와 `sim.py`(casual)를 돌립니다.
+- **정적 모델 GLB를 바꾸면** `tools/pipeline/make_lods.sh`로 LOD를 다시 만들고 임포트합니다(`assets/lods`, `mobile/lods`. 해시가 다르면 경고를 내고 무시함).
 - **다운로드 청크**: 에셋이 어느 청크에 들어가는지는 `scripts/data/pack_chunks.gd` 한 곳에서 정합니다. 청크 에셋은 `Content.ensure` / `Content.level_needs` / `Tower.model_ready`로 확인한 뒤에만 불러옵니다. core(타이틀에 필요한 것)는 작게 유지합니다. `budget_mb`를 넘으면 빌드가 멈춥니다.
 - **에셋 로더에서 '없음'을 캐시하지 않습니다**. 청크가 나중에 도착합니다.
 - **`await` 뒤에는 `is_inside_tree()`와 `Game._busy`를 확인합니다**. 씬이 바뀌는 중일 수 있습니다.

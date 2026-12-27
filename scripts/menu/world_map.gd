@@ -510,7 +510,8 @@ func _thumb(tex: Texture2D) -> Control:
 func _enemy_row(types: Array, w: float) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
-	col.add_child(UI.ink("등장 적", UI.T_SMALL, UI.INK_SOFT, "ui_black"))
+	if not _side_dock():  # (there the button into the battle would slip below the fold)
+		col.add_child(UI.ink("등장 적", UI.T_SMALL, UI.INK_SOFT, "ui_black"))
 	var gap := 6.0
 	var n := types.size()
 	var cols := n
