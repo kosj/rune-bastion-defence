@@ -837,6 +837,8 @@ static func total_stars() -> int:
 
 ## Most stars a player can ever collect (3 per region + heroic bonus per region + one per achievement).
 static func max_stars() -> int:
+	if Edition.demo:
+		return Edition.DEMO_LEVELS * 4 + ACHIEVEMENTS.filter(Edition.achievement_allowed).size()
 	return LEVELS.size() * 4 + ACHIEVEMENTS.size()
 
 static func spent_stars() -> int:

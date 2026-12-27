@@ -10,7 +10,8 @@ browser would inflate our *.gz*.bin parts before the shell's DecompressionStream
 - the rest (engine JS, worklets, icons, loading art, manifest) is copied as is.
 The build id (?v=) stays, so a new upload is never mixed with a cached old one.
 
-Usage: itch_package.py <hosted_dir> <out.zip> [--dir <also write the unpacked files here>]
+Usage: itch_package.py <hosted_dir> <out.zip | -> [--dir <also write the unpacked files here>]
+("-": only the unpacked files, no ZIP)
 """
 import base64
 import gzip
@@ -73,6 +74,9 @@ def main():
     problems += [f"{f}: name longer than {MAX_PATH}" for f in files if len(f) > MAX_PATH]
     if problems:
         sys.exit("itch.io limits:\n  " + "\n  ".join(problems))
+    if out_zip == "-":
+        print(f"wrote {out_dir}: {len(files)} files, {total / 1e6:.0f} MB")
+        return
     if os.path.exists(out_zip):
         os.remove(out_zip)
     with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:

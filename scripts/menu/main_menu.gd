@@ -608,7 +608,7 @@ func _build_title(first := false) -> void:
 		title.offset_left = 44
 	_title_root.add_child(title)
 	var rw := 360.0 if t else 430.0
-	var sub := UI.ribbon("룬 바스티온 · 왕국 수호전", 20 if t else 25, "red", rw)
+	var sub := UI.ribbon("룬 바스티온 · 체험판" if Edition.demo else "룬 바스티온 · 왕국 수호전", 20 if t else 25, "red", rw)
 	if t:
 		sub.anchor_left = 0.5
 		sub.anchor_right = 0.5
@@ -664,6 +664,9 @@ func _build_title(first := false) -> void:
 			UI.keep_count(UI.corner_badge(b, str(DB.unspent_talents()), 28, 15), func(): return DB.unspent_talents())
 		btns.append(b)
 	vb.add_child(UI.action_row(btns))
+	var last := _edition_row()
+	if last:
+		vb.add_child(last)
 	ButtonGlint.add(play, 1.6 if first else 2.5)
 	_menu_items = [_title_root]
 	if _select:
@@ -678,9 +681,30 @@ func _build_title(first := false) -> void:
 	title.modulate.a = 0.0
 	sub.scale = Vector2(0.0, 1.0)
 	var fades: Array[Control] = [play, btns[0].get_parent(), gear]
+	if last:
+		fades.append(last)
 	for c in fades:
 		c.modulate.a = 0.0
 	_entrance(title, sub, vb, fades, t)
+
+## The demo offers the full game; a desktop build has a way out of its full screen. Null otherwise.
+func _edition_row() -> Control:
+	var row: Array = []
+	if Edition.demo:
+		var fb := UI.button("정식판 보기", 19, false, Vector2(0, 52), "special")
+		fb.icon = Assets.tex("star")
+		fb.pressed.connect(_open_full)
+		row.append(fb)
+	if Game.desktop:
+		var q := UI.button("게임 종료", 19, false, Vector2(0, 52), "ghost")
+		q.pressed.connect(Game.quit_game)
+		row.append(q)
+	return UI.action_row(row) if not row.is_empty() else null
+
+func _open_full() -> void:
+	if not Content.has("menu"):
+		await _need_menu()
+	FullVersion.open(ui, "title")
 
 ## Waits for a few short frames in a row (at most 2.5 s), then plays the title's entrance.
 func _entrance(title: Control, sub: Control, vb: Control, fades: Array[Control], t: bool) -> void:
@@ -927,7 +951,10 @@ func _open_heroes() -> void:
 		if not unlocked:
 			b = UI.button(tr("%d번째 지역 클리어 시 해금") % (int(h.get("unlock", 0)) + 1), 17, false, Vector2(0, 52), "ghost")
 			b.icon = Assets.tex("lock")
-			b.disabled = true
+			b.disabled = Edition.hero_allowed(id)
+			if not Edition.hero_allowed(id):
+				b.text = "정식판에서 만나기"
+				b.pressed.connect(func(): _swap(shade, func(): FullVersion.open(ui, "hero")))
 		elif chosen:
 			b = UI.button("출전 중", 20, false, Vector2(0, 52), "ghost")
 			b.icon = Assets.tex("check")
@@ -1416,7 +1443,7 @@ func _tower_codex(vb: VBoxContainer, w: float) -> void:
 func _open_achievements() -> void:
 	if not Content.has("menu"):
 		await _need_menu()
-	var o := _overlay("업적", 1100.0, _count_tag("star", "%d / %d" % [Game.achievement_count(), DB.ACHIEVEMENTS.size()]))
+	var o := _overlay("업적", 1100.0, _count_tag("star", "%d / %d" % [Game.achievement_count(), DB.ACHIEVEMENTS.filter(Edition.achievement_allowed).size()]))
 	var vb: VBoxContainer = o[1]
 	var w: float = o[2]
 	var hint := UI.ink("업적마다 ★1을 얻어 ‘왕국 강화’에 쓸 수 있습니다.", UI.T_SMALL, UI.MUTED)
@@ -1435,6 +1462,8 @@ func _open_achievements() -> void:
 		var db_: bool = Game.achievements.get(b["id"], false)
 		if da != db_:
 			return da
+		if Edition.achievement_allowed(a) != Edition.achievement_allowed(b):
+			return Edition.achievement_allowed(a)  # the demo: the full game's come last
 		var pa := float(Game.stats.get(a["stat"], 0)) / float(a["goal"])
 		var pb := float(Game.stats.get(b["stat"], 0)) / float(b["goal"])
 		return pa > pb)
@@ -1470,7 +1499,7 @@ func _open_achievements() -> void:
 			ck.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			hb.add_child(ck)
 		else:
-			var pl := UI.ink("%d/%d" % [cur, a["goal"]], 15, UI.MUTED, "ui_black")
+			var pl := UI.ink("%d/%d" % [cur, a["goal"]] if Edition.achievement_allowed(a) else "정식판", 15, UI.MUTED, "ui_black")
 			pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			hb.add_child(pl)
 		grid.add_child(cp)
@@ -1632,10 +1661,15 @@ func _open_settings() -> void:
 	left.add_child(_toggle("화면 흔들림", Game.screen_shake, func(v):
 		Game.screen_shake = v
 		Game.save()))
-	left.add_child(_toggle("진동 (지원하는 모바일 기기)", Game.vibration, func(v):
-		Game.vibration = v
-		Game.save()
-		Game.vibrate(60)))
+	if Game.desktop:
+		var fs := _toggle("전체 화면 (F11)", Game.fullscreen, func(v): Game.set_fullscreen(v))
+		Game.window_changed.connect(fs.set_pressed_no_signal)  # (F11 while the sheet is open)
+		left.add_child(fs)
+	else:
+		left.add_child(_toggle("진동 (지원하는 모바일 기기)", Game.vibration, func(v):
+			Game.vibration = v
+			Game.save()
+			Game.vibrate(60)))
 	left.add_child(_toggle("배터리 절약 (30 FPS)", Game.battery_saver, func(v):
 		Game.battery_saver = v
 		Game.apply_quality()

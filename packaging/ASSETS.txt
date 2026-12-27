@@ -1,0 +1,13 @@
+Rune Bastion (c) 2026 Rune Bastion Team. All rights reserved.
+The game's code and assets may not be extracted, resold or redistributed.
+
+This game contains content made with generative AI, edited by hand and by scripts:
+
+- 3D models, character rigs and animations: generated with NC AI VARCO 3D from concept images,
+  then cleaned up, re-textured, re-rigged and posed in Blender.
+- The painted world map: generated with VARCO image generation, retouched.
+- Voices, sound effects and most of the music: generated with ElevenLabs. One battle track was
+  composed with the team's own script.
+- Program code, texts and translations: written with the help of an AI assistant.
+
+Region pictures, portraits, tower icons and title pictures are renders of the game itself.

@@ -388,11 +388,15 @@ func _flag(i: int, newest: bool) -> Control:
 	fl.pressed.connect(func():
 		if unlocked:
 			_open_card(i)
+		elif Edition.locked(i):
+			_open_full("region")
 		else:
 			Audio.play("click", -8.0)
 			_shake(fl))
 	holder.add_child(fl)
-	if newest:
+	# the demo: the first region behind its end calls once the way there is clear
+	var next_full: bool = Edition.locked(i) and i == Edition.DEMO_LEVELS and Game.stars[i - 1] > 0
+	if newest or next_full:
 		var gl := UI.icon(UI.kit("glow"), 130)
 		gl.position = Vector2(-65, -105)
 		gl.modulate = Color(1, 0.9, 0.5, 0.75)
@@ -406,6 +410,9 @@ func _flag(i: int, newest: bool) -> Control:
 		holder.add_child(st)
 	var name_p := UI.framed("pill", 2)
 	var nl := UI.label(DB.LEVELS[i]["name"], 15, UI.TEXT if unlocked else UI.MUTED, 4)
+	if next_full:
+		nl.text = tr("%s · 정식판") % tr(DB.LEVELS[i]["name"])
+		nl.add_theme_color_override("font_color", UI.GOLD)
 	name_p.add_child(nl)
 	name_p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(name_p)
@@ -451,12 +458,14 @@ func _endless_flag() -> Control:
 	fl.pressed.connect(func():
 		if unlocked:
 			_open_endless_card()
+		elif Edition.demo:
+			_open_full("endless")
 		else:
 			Audio.play("click", -8.0)
 			_shake(fl))
 	holder.add_child(fl)
 	var name_p := UI.framed("pill", 2)
-	var nl := UI.label("∞ 무한 모드" if unlocked else "∞ 무한 모드 (3지역 클리어)", 15, Color(0.92, 0.75, 1.0) if unlocked else UI.MUTED, 4)
+	var nl := UI.label("∞ 무한 모드" if unlocked or Edition.demo else "∞ 무한 모드 (3지역 클리어)", 15, Color(0.92, 0.75, 1.0) if unlocked else UI.MUTED, 4)
 	name_p.add_child(nl)
 	name_p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(name_p)
@@ -707,10 +716,18 @@ func _open_endless_card() -> void:
 	go.grab_focus.call_deferred(true)
 	vb.add_child(UI.action_row([go]))
 
+## The demo: what waits in the full game (FullVersion).
+func _open_full(from: String) -> void:
+	_close_card()
+	FullVersion.open(self, from)
+
 # ---------------------------------------------------------------- daily challenge
 
 ## Today's challenge: the region, its two twists, the reward and the streak.
 func _open_daily_card(from: Control) -> void:
+	if Edition.demo:
+		_open_full("daily")
+		return
 	if not Game.daily_unlocked():
 		Audio.play("click", -8.0)
 		_shake(from)

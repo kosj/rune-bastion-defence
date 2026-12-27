@@ -1,0 +1,4 @@
+# itch.io 앱이 읽는 실행 정보 (https://itch.io/docs/itch/integrating/manifest.html)
+[[actions]]
+name = "play"
+path = "RuneBastion.x86_64"

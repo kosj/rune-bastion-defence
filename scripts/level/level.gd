@@ -1959,6 +1959,8 @@ func _clear_cards() -> void:
 
 ## Keyboard shortcuts: Esc/P pause, Space next wave, F speed, 1/2 spells, H hero, Q/E hero skills.
 func hotkey(k: int) -> bool:
+	if k == KEY_ESCAPE and state == "won" and UI.close_top(hud.root):
+		return true  # (the demo's full-version sheet over the result)
 	if k == KEY_ESCAPE or k == KEY_P:
 		if get_tree().paused and _modal != null:
 			_resume()
@@ -2277,6 +2279,9 @@ func _victory_modal(stars: int, prev_stars: int) -> void:
 			notes.append(UI.label((tr("새로 얻은 ★ %d  — 왕국 강화에 사용하세요") % gained) if gained > 0 else "영웅 난이도 클리어!", 19, UI.GOLD, 5, "ui_black"))
 		if level_idx == DB.FINAL_LEVEL:
 			notes.append(UI.label("왕국을 지켜냈습니다! 모든 지역 정복", 21, UI.GOLD, 5, "ui_black"))
+		var demo_end := Edition.locked(level_idx + 1) and not Edition.locked(level_idx)
+		if demo_end:
+			notes.append(UI.label("체험판은 여기까지입니다. 정식판에서 달빛 숲으로 이어집니다", 19, Color(0.6, 0.88, 1.0), 5, "ui_black"))
 		for nl in notes:
 			# long lines (English especially) wrap inside the card instead of running past its edge
 			nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2294,7 +2299,12 @@ func _victory_modal(stars: int, prev_stars: int) -> void:
 		rb.icon = Assets.tex("ic_retry")
 		rb.pressed.connect(_restart)
 		btns.append(rb)
-		if level_idx < DB.LEVELS.size() - 1 and not Game.daily and not Game.challenge and not Game.elite:
+		if demo_end:
+			var fb := UI.button("정식판 보기", 22, true, Vector2(0, 56), "primary")
+			fb.name = "Next"
+			fb.pressed.connect(func(): FullVersion.open(hud.root, "result"))
+			btns.append(fb)
+		elif level_idx < DB.LEVELS.size() - 1 and not Game.daily and not Game.challenge and not Game.elite:
 			var nb := UI.button("다음 지역", 22, true, Vector2(0, 56), "primary")
 			nb.icon = Assets.tex("ic_play")
 			nb.name = "Next"

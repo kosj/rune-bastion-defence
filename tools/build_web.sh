@@ -2,7 +2,11 @@
 # Build pipeline: import -> role-aware texture settings -> Web export (desktop pack) ->
 # mobile pack (ETC2 textures, built in a throw-away copy of the project) -> download chunks of each
 # pack (tools/split_pck.py, scripts/data/pack_chunks.gd) -> gzip/Brotli parts for hosting ->
-# itch.io ZIP (build/rune-bastion-itch.zip, tools/itch_package.py).
+# plain-file copy for itch.io's CDN (build/web_itch, tools/itch_package.py).
+#   EDITION=demo     the free demo (scripts/data/edition.gd): presets WebDemo / WebDemoMobile, output in
+#                    build/demo, and the ZIP to upload on itch.io (build/itch/rune-bastion-demo-html5.zip)
+#   RB_STORE_URL=<url>  the full game's store page, for the demo's "Get the Full Game" button
+#   SKIP_IMPORT=1    the project is imported already (tools/build_itch.sh runs several builds)
 #   GODOT=<binary>   Godot 4.7 editor binary (default: godot)
 #   MOBILE_PACK=0    skip the mobile pack
 #   BUILD_ID=<id>    cache-busting id for the part URLs (default: timestamp + git hash)
@@ -12,51 +16,41 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 GODOT=${GODOT:-godot}
+EDITION=${EDITION:-full}
+case "$EDITION" in
+  full) OUT=build; PRESET=Web; PRESET_MOBILE=WebMobile ;;
+  demo) OUT=build/demo; PRESET=WebDemo; PRESET_MOBILE=WebDemoMobile
+        python3 tools/edition_presets.py --check ;;
+  *) echo "EDITION=full|demo"; exit 1 ;;
+esac
 BUILD_ID=${BUILD_ID:-$(date +%Y%m%d%H%M)-$(git rev-parse --short HEAD 2>/dev/null || echo local)}
 
-# the output folder is not part of the project: without this, the pictures of the previous build were
-# imported as assets by the next one and packed into the game
-mkdir -p build && touch build/.gdignore
-
-echo "== import"
-timeout 1800 $GODOT --headless --path . --import >/dev/null 2>&1 || true
-
-echo "== texture import settings (role-aware: lossy albedo, lossless normal/ORM; no VRAM compression)"
-python3 tools/patch_imports.py
-# The second import does not always redo every texture (CI, 2026-12-14: some stayed lossless, the
-# stage1 chunk went over its budget and the deploy stopped). check_imports.py compares each imported
-# texture with its settings; stale ones are dropped and imported again
-ok=0
-for pass in 1 2 3; do
-  timeout 1800 $GODOT --headless --path . --import >/dev/null 2>&1 || true
-  if python3 tools/check_imports.py --fix; then ok=1; break; fi
-done
-if [ "$ok" != 1 ]; then echo "build_web: textures still imported with the wrong settings after 3 passes"; exit 1; fi
+if [ "${SKIP_IMPORT:-0}" != 1 ]; then GODOT=$GODOT bash tools/import_assets.sh; fi
 
 echo "== export (desktop pack)"
-rm -rf build/web && mkdir -p build/web
+rm -rf $OUT/web && mkdir -p $OUT/web
 if [ -n "${RB_WEB_TEMPLATE:-}" ] && [ -f "$RB_WEB_TEMPLATE" ]; then
-  # size-optimized engine (tools/engine/web_template.env): point the Web preset at it for this
+  # size-optimized engine (tools/engine/web_template.env): point the preset at it for this
   # export only; tools/engine/check_classes.py has made sure the game uses nothing it leaves out
   echo "   engine template: $RB_WEB_TEMPLATE"
   cp export_presets.cfg "$ROOT/build/export_presets.cfg.orig"
   trap 'cp "$ROOT/build/export_presets.cfg.orig" "$ROOT/export_presets.cfg"' EXIT
-  python3 - "$(readlink -f "$RB_WEB_TEMPLATE")" <<'PY'
+  python3 - "$(readlink -f "$RB_WEB_TEMPLATE")" "$PRESET" <<'PY'
 import re, sys
 s = open("export_presets.cfg").read()
-a = s.index("[preset.0.options]")
+a = s.index(".options]", s.index('name="%s"\n' % sys.argv[2]))
 b = s.index("[preset.", a + 1) if "[preset." in s[a + 1:] else len(s)
 sec = re.sub(r'custom_template/release="[^"]*"', 'custom_template/release="%s"' % sys.argv[1], s[a:b], count=1)
 open("export_presets.cfg", "w").write(s[:a] + sec + s[b:])
 PY
 fi
-timeout 1800 $GODOT --headless --path . --export-release "Web" build/web/index.html 2>&1 | grep -vE "ALSA|audio" | tail -5 || true
+timeout 1800 $GODOT --headless --path . --export-release "$PRESET" $OUT/web/index.html 2>&1 | grep -vE "ALSA|audio" | tail -5 || true
 if [ -f "$ROOT/build/export_presets.cfg.orig" ]; then
   cp "$ROOT/build/export_presets.cfg.orig" export_presets.cfg
   rm -f "$ROOT/build/export_presets.cfg.orig"
   trap - EXIT
 fi
-ls -la build/web/index.wasm
+ls -la $OUT/web/index.wasm
 
 if [ "${MOBILE_PACK:-1}" = "1" ]; then
   echo "== mobile pack (ETC2 / EAC textures, size caps for phones)"
@@ -85,23 +79,34 @@ if [ "${MOBILE_PACK:-1}" = "1" ]; then
       sed -i 's#^textures/vram_compression/import_etc2_astc=true#textures/vram_compression/import_etc2_astc=true\ntextures/vram_compression/import_s3tc_bptc=false#' project.godot
     timeout 1800 $GODOT --headless --path . --import >/dev/null 2>&1 || true
   )
-  timeout 1800 $GODOT --headless --path "$MP" --export-pack "WebMobile" "$ROOT/build/web/index_mobile.pck" 2>&1 | grep -vE "ALSA|audio" | tail -3 || true
+  timeout 1800 $GODOT --headless --path "$MP" --export-pack "$PRESET_MOBILE" "$ROOT/$OUT/web/index_mobile.pck" 2>&1 | grep -vE "ALSA|audio" | tail -3 || true
   rm -rf "$TMP"
 fi
 echo "== split into download chunks: core (title) / menu / stage1 / towers / world"
-if [ -f build/web/index_mobile.pck ]; then
-  python3 tools/split_pck.py --texture-gaps build/web/index.pck build/web/index_mobile.pck
+if [ -f $OUT/web/index_mobile.pck ]; then
+  python3 tools/split_pck.py --texture-gaps $OUT/web/index.pck $OUT/web/index_mobile.pck
 fi
-for pk in build/web/index.pck build/web/index_mobile.pck; do
-  if [ -f "$pk" ]; then python3 tools/split_pck.py "$pk"; fi
-done
-ls -la build/web
+# (both packs at the same time: re-encoding the textures takes most of a minute each)
+python3 tools/split_pck.py $OUT/web/index.pck & P1=$!
+P2=""
+if [ -f $OUT/web/index_mobile.pck ]; then python3 tools/split_pck.py $OUT/web/index_mobile.pck & P2=$!; fi
+wait $P1
+if [ -n "$P2" ]; then wait $P2; fi
+if [ "$EDITION" = demo ]; then python3 tools/edition_presets.py --pack $OUT/web/*.pck; fi
+ls -la $OUT/web
 
 echo "== package for static hosting (build $BUILD_ID)"
-rm -rf build/web_hosted build/web_artifact
-python3 tools/package_web.py build/web build/web_hosted --build-id "$BUILD_ID"
-python3 tools/package_web.py build/web build/web_artifact --b64 --no-mobile
-ls -la build/web_hosted
+rm -rf $OUT/web_hosted $OUT/web_artifact
+GODOT=$GODOT bash tools/make_licenses.sh $OUT/web/licenses.txt
+python3 tools/package_web.py $OUT/web $OUT/web_hosted --build-id "$BUILD_ID"
+if [ "$EDITION" = full ]; then python3 tools/package_web.py $OUT/web $OUT/web_artifact --b64 --no-mobile; fi
+ls -la $OUT/web_hosted
 
-echo "== itch.io upload (one ZIP of plain files, see tools/itch_package.py)"
-python3 tools/itch_package.py build/web_hosted build/rune-bastion-itch.zip --dir build/web_itch
+echo "== itch.io files (plain files, see tools/itch_package.py)"
+if [ "$EDITION" = demo ]; then
+  mkdir -p build/itch
+  python3 tools/itch_package.py $OUT/web_hosted build/itch/rune-bastion-demo-html5.zip --dir $OUT/web_itch
+else
+  # no ZIP: the full game is sold as a download, what goes on itch.io's page is the demo
+  python3 tools/itch_package.py $OUT/web_hosted - --dir $OUT/web_itch
+fi

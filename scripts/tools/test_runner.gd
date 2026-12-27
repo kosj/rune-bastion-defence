@@ -1685,7 +1685,7 @@ func _close_test_menu() -> void:
 	print("CLOSETEST window %s tall=%s" % [get_tree().root.size, Game.tall])
 	var ui: Control = _menu.get("ui")
 	for how in ["button", "backdrop", "esc"]:
-		for op in ["_open_heroes", "_open_bestiary", "_open_achievements", "_open_upgrades", "_open_settings", "_open_credits", "_test_talents", "_test_save", "_test_playlog"]:
+		for op in ["_open_heroes", "_open_bestiary", "_open_achievements", "_open_upgrades", "_open_settings", "_open_credits", "_test_talents", "_test_save", "_test_playlog"] + (["_open_full"] if Edition.demo else []):
 			_menu.call(op)
 			await _ct_wait(0.6)
 			var sh := _ct_top(ui)

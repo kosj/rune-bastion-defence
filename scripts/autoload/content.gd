@@ -67,14 +67,15 @@ func all_ready() -> bool:
 
 ## May this asset be loaded now? (Before its chunk is mounted it does not exist on the web; the
 ## native test option makes the same true by refusing it here.)
+## (An asset the demo leaves out is never allowed there.)
 func allows(path: String) -> bool:
-	return _have.has(PackChunks.chunk_of(path))
+	return not Edition.missing(path) and _have.has(PackChunks.chunk_of(path))
 
 ## An asset was asked for before its chunk arrived: a missing Content.ensure / has check.
 func miss(path: String) -> void:
 	misses += 1
 	push_warning("CHUNK MISS %s (%s)" % [path, PackChunks.chunk_of(path)])
-	if _simulating:
+	if _simulating or Edition.demo:
 		print("CHUNK MISS %s (%s)" % [path, PackChunks.chunk_of(path)])
 
 ## Chunks a battle needs: the first battle of a new player (level 1 with Kael) only the menu and

@@ -42,6 +42,10 @@ var vibration := true
 var language := ""       # "" = follow the browser / OS language
 var share_stats := true  # anonymous play statistics (Analytics); Settings can switch it off
 var battery_saver := false  # cap the frame rate at 30 (cooler, longer-lasting phones)
+## Desktop builds: borderless full screen (Settings, F11, Alt+Enter). On at the first start of an
+## exported game; editor and test runs keep the window they were given.
+var fullscreen := false
+var desktop := false
 
 var _fade_layer: CanvasLayer
 var _fade_rect: ColorRect
@@ -63,9 +67,15 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	is_mobile = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 	high_quality = not is_mobile
+	desktop = OS.has_feature("template") and not OS.has_feature("web") and not is_mobile and DisplayServer.get_name() != "headless"
+	fullscreen = desktop
 	reset_progress()
 	_load()
 	Lang.apply(language)
+	if desktop:
+		get_window().min_size = Vector2i(960, 540)
+		if not "window=1" in OS.get_cmdline_user_args():
+			apply_window()
 	if OS.has_feature("web"):
 		print("[RB] gpu texture formats: etc2=%s astc=%s s3tc=%s" % [OS.has_feature("etc2"), OS.has_feature("astc"), OS.has_feature("s3tc")])
 		# "?perf=1" in the address: the performance readout for testing on devices (docs/DEVICE_TEST.md)
@@ -281,6 +291,8 @@ func add_hero_xp(id: String, v: float) -> bool:
 	return DB.hero_rank(id) > before
 
 func unlocked(level_idx: int) -> bool:
+	if Edition.locked(level_idx):
+		return false
 	return level_idx == 0 or stars[level_idx - 1] > 0
 
 func set_stars(level_idx: int, s: int) -> void:
@@ -320,8 +332,34 @@ func goto_scene(path: String) -> void:
 
 ## F3: performance readout on/off (any screen).
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F3:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var k := event as InputEventKey
+	if k.keycode == KEY_F3:
 		PerfOverlay.toggle(get_tree())
+	elif desktop and (k.keycode == KEY_F11 or (k.keycode == KEY_ENTER and k.alt_pressed)):
+		set_fullscreen(not fullscreen)
+		get_viewport().set_input_as_handled()
+
+signal window_changed(on: bool)
+
+func set_fullscreen(on: bool) -> void:
+	fullscreen = on
+	apply_window()
+	save()
+	window_changed.emit(on)
+
+func apply_window() -> void:
+	get_window().mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
+
+## Closing the window keeps the progress (hero experience counts up during a battle).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and desktop:
+		save()
+
+func quit_game() -> void:
+	save()
+	get_tree().quit()
 
 func start_level(idx: int) -> void:
 	current_level = idx
@@ -380,11 +418,13 @@ func start_endless(map_idx: int) -> void:
 	goto_scene("res://scenes/level.tscn")
 
 func hero_unlocked(id: String) -> bool:
+	if not Edition.hero_allowed(id):
+		return false
 	var need := int(DB.HEROES[id].get("unlock", -1))
 	return need < 0 or stars[need] > 0
 
 func endless_unlocked() -> bool:
-	return stars[2] > 0
+	return stars[2] > 0 and not Edition.demo
 
 # ---------------------------------------------------------------- daily challenge
 
@@ -394,7 +434,7 @@ func today() -> int:
 	return int(floor((Time.get_unix_time_from_system() + bias * 60.0) / 86400.0))
 
 func daily_unlocked() -> bool:
-	return stars[1] > 0
+	return stars[1] > 0 and not Edition.demo
 
 func daily_today() -> Dictionary:
 	var cleared: Array = []
@@ -489,6 +529,8 @@ func save() -> void:
 	cf.set_value("settings", "vibration", vibration)
 	cf.set_value("settings", "language", language)
 	cf.set_value("settings", "battery_saver", battery_saver)
+	if desktop:
+		cf.set_value("settings", "fullscreen", fullscreen)
 	cf.set_value("settings", "share_stats", share_stats)
 	cf.set_value("meta", "version", SAVE_VERSION)
 	cf.save(SAVE_PATH)
@@ -529,7 +571,7 @@ func _apply_config(cf: ConfigFile) -> void:
 		upgrades = u
 	seen_tutorial = cf.get_value("progress", "tutorial", false)
 	hero_id = str(cf.get_value("progress", "hero", "kael"))
-	if not DB.HEROES.has(hero_id):
+	if not DB.HEROES.has(hero_id) or not Edition.hero_allowed(hero_id):
 		hero_id = "kael"
 	for key in ["seen", "stats", "achievements", "endless_best", "hero_xp", "hero_talents"]:
 		var v = cf.get_value("progress", key, {})
@@ -553,6 +595,7 @@ func _apply_config(cf: ConfigFile) -> void:
 	language = str(cf.get_value("settings", "language", language))
 	battery_saver = bool(cf.get_value("settings", "battery_saver", battery_saver))
 	share_stats = bool(cf.get_value("settings", "share_stats", share_stats))
+	fullscreen = bool(cf.get_value("settings", "fullscreen", fullscreen))
 
 # ---------------------------------------------------------------- save transfer codes
 
@@ -579,7 +622,7 @@ func import_code(code: String) -> String:
 		return "저장 데이터를 읽을 수 없습니다."
 	reset_progress()
 	_apply_config(cf)
-	if not DB.HEROES.has(hero_id):
+	if not DB.HEROES.has(hero_id) or not Edition.hero_allowed(hero_id):
 		hero_id = "kael"
 	save()
 	Lang.apply(language)
