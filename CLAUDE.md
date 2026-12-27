@@ -4,9 +4,9 @@ Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스�
 
 ## 자주 쓰는 명령
 - 임포트(새 파일·새 `class_name` 뒤 필수): `godot --headless --path . --import`
-- 웹 빌드 전체: `./tools/build_web.sh`. 빠른 확인은 `godot --headless --path . --export-release "Web" build/web/index.html` → `python3 tools/split_pck.py build/web/index.pck` → `python3 tools/package_web.py build/web build/web_hosted --build-id t1`
+- 웹 빌드 전체: `./tools/build_web.sh`. 빠른 확인은 `godot --headless --path . --export-release "Web" build/web/index.html` → `python3 tools/split_pck.py build/web/index.pck --fast`(`--fast`는 텍스처 재압축을 건너뜀. 예산 검사는 재압축한 크기 기준이라 넘칠 수 있음) → `python3 tools/package_web.py build/web build/web_hosted --build-id t1`
 - itch.io ZIP: `python3 tools/itch_package.py build/web_hosted build/rune-bastion-itch.zip --dir build/web_itch` → `python3 tools/itch_frame_test.py build/web_itch /tmp/itch`(다른 출처 iframe + CDN gzip으로 시험). 설명은 README "itch.io 배포"
-- 브라우저 타임라인: `python3 tools/browser_test.py build/web_hosted /tmp/x 1280 720 --play --throttle=20 --nosw` (`--early`, `--revisit`)
+- 브라우저 타임라인: `python3 tools/browser_test.py build/web_hosted /tmp/x 1280 720 --play --throttle=20 --nosw` (`--early`, `--revisit`. 크롬이 다른 곳에 있으면 `CHROME=<경로>`)
 - 검사(모두 CI에서도 돎):
   - `python3 tools/i18n_build.py --check`: 모든 한국어 문자열에 영어가 있는지
   - `python3 tools/make_fonts.py --check`: 쓰인 글자가 폰트에 있는지
@@ -41,7 +41,7 @@ Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스�
 - **VARCO에 캐릭터를 주문할 때**: 원화에서 무기를 지우고(빈손 T자), 4만 삼각형으로 받아 `TRIS=`로 줄입니다. 6~7천으로 바로 주문하면 면이 각집니다. 앞을 보고 나왔는지, 원화에 없던 것이 자라지 않았는지 애니메이션을 사기 전에 확인합니다.
 - **날개 달린 적(가고일·박쥐·와이번) GLB를 다시 만들면** `tools/pipeline/wing_rig.py`(같은 스크립트)로 날개 뼈를 다시 넣어야 날갯짓을 합니다. 기울인 각도(`pitch=`)는 DB `flap`의 셋째 값과 같아야 합니다.
 - **경량 엔진 템플릿**(`tools/engine/web_template.env`)은 물리·내비게이션·XR·네트워크·RegEx·mp3 등을 뺍니다. 그런 클래스를 쓰려면 env에서 해당 옵션을 지웁니다. 그러면 CI가 템플릿을 다시 빌드합니다. 엔진 소스 수정은 `tools/engine/patches/*.patch`(파일 머리에 이유)로 두고, `build_template.sh`가 적용합니다. 패치를 바꾸면 템플릿 캐시 키가 바뀌어 CI가 다시 빌드합니다(~40분, 실패하면 공식 템플릿으로 배포). `python3 tools/engine/check_classes.py <godot 소스>`가 빠진 클래스 사용을 잡습니다.
-- **웹에는 셰이더 바이너리 캐시(PSO 캐시)가 없습니다**. 전투에 처음 나오는 것은 `ShaderWarmup`(`scripts/level/shader_warmup.gd`)이 로딩 화면 뒤에서 한 번씩 그려 컴파일해 둡니다. 새 이펙트·투사체·조명을 넣으면 워밍업에도 넣고, 위 명령으로 전투 중 컴파일이 0인지 확인합니다(`docs/PERFORMANCE.md` 7절).
+- **웹에는 셰이더 바이너리 캐시(PSO 캐시)가 없습니다**. 전투에 처음 나오는 것은 `ShaderWarmup`(`scripts/level/shader_warmup.gd`)이 로딩 화면 뒤에서 한 번씩 그려 컴파일해 둡니다. 새 이펙트·투사체·조명을 넣으면 워밍업에도 넣고(로그의 `NEWMAT` 줄이 늦게 셰이더를 만든 노드), 위 명령으로 전투 중 컴파일이 0인지 확인합니다(`docs/PERFORMANCE.md` 7절).
 - **게시 전 브라우저 스모크 테스트**(`browser_test.py --smoke`)가 실패하면 배포되지 않습니다. `main`에 푸시한 뒤에는 `gh run list -L 1`로 CI가 성공했는지 꼭 확인합니다(2026-12-14에는 청크 예산 초과로 배포가 멈췄는데 아무도 몰랐습니다).
 - **큰 작업은 작업 브랜치에 단계마다 커밋하고 푸시합니다**. 작업 환경이 통째로 바뀌면 커밋하지 않은 것은 사라집니다(2026-12-24에 겪음).
 - **웨이브·적 체력·현상금을 바꾸면** `docs/BALANCE.md`의 순서를 따릅니다: `tools/balance/shape_waves.py`로 곡선에 맞추고, `tools/balance/sim.py`(expert·casual x 보통·영웅·쉬움)로 확인하고, 튀는 곳은 `calibrate.py`로 `tuning.json`에 반영합니다. 웨이브 줄을 손으로만 고치면 CI(`check_balance.sh`)에서 걸립니다.
