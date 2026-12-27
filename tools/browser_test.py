@@ -1,6 +1,7 @@
 """Load the hosted web build in headless Chrome (SwiftShader WebGL2), capture console + screenshots.
 Usage: browser_test.py <dir> <out_prefix> [w h] [--play] [--early] [--mobile] [--query=pack=mobile]
-                       [--locale=ko-KR] [--throttle=Mbit/s] [--nosw] [--revisit] [--smoke] [--glcount] [--cpu]
+                       [--demo] [--locale=ko-KR] [--throttle=Mbit/s] [--nosw] [--revisit] [--smoke] [--glcount] [--cpu]
+--demo:    the demo edition's title has one more row of buttons, so 게임 시작 sits higher
 --glcount: real WebGL draw calls per frame in the battle (Godot's own counter leaves out the depth
            prepass), e.g. to compare --mobile (phones skip the prepass) with desktop
 --cpu:     main-thread time of each frame (the engine's requestAnimationFrame callback: scripts,
@@ -21,6 +22,7 @@ SMOKE = "--smoke" in sys.argv
 CARD_WAIT = float(next((a.split("=")[1] for a in sys.argv if a.startswith("--card-wait=")), "1.5"))  # s on the briefing card  # exit 1 on page errors, engine errors or missing milestones (CI)  # after the title screen, load the page again (service-worker cache)  # no service worker: its requests bypass the network throttle  # press start before the streamed content has arrived (wait card)
 MOBILE = "--mobile" in sys.argv
 GLCOUNT = "--glcount" in sys.argv
+DEMO = "--demo" in sys.argv
 CPU = "--cpu" in sys.argv
 CPU_HOOK = """(() => {
   const st = window.__cpu = {on: false, t: []}; const raf = window.requestAnimationFrame.bind(window);
@@ -148,7 +150,7 @@ async def main():
         if MOBILE:
             # phones use the compact 960x540 canvas (expanded to the screen aspect): map canvas -> CSS px
             k = H / 540.0
-            await pg.touchscreen.tap(248 * k, 377 * k)          # 게임 시작
+            await pg.touchscreen.tap(248 * k, (335 if DEMO else 377) * k)          # 게임 시작
             await pg.wait_for_timeout(2500)
             await pg.screenshot(path=out + "_select.png")
             await pg.touchscreen.tap(351 * k, 350 * k)          # flag 1 on the world map
@@ -163,7 +165,7 @@ async def main():
         if PLAY:
             # 게임 시작 -> world map flag 1 -> briefing card 출전 (the card's default action: Enter
             # presses it wherever the sheet's layout puts it)
-            await pg.mouse.click(248, 557)
+            await pg.mouse.click(248, 493 if DEMO else 557)
             await pg.wait_for_timeout(2500)
             await pg.screenshot(path=out + "_select.png")
             await pg.mouse.click(384, 407)

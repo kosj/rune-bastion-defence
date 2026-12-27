@@ -30,9 +30,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      # itch.io: the last step pushes the same build there only when this secret and the ITCH_TARGET
-      # variable (e.g. "name/rune-bastion:html5") are set in the repository settings
-      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+      # which edition GitHub Pages serves: repository variable PAGES_EDITION = full (default) or demo.
+      # Set it to "demo" before the paid version goes on sale, or the whole game stays free here.
+      # The itch.io files (demo ZIP, Windows, Linux) come from itch-release.yml.
+      EDITION: ${{ vars.PAGES_EDITION || 'full' }}
+      OUT: ${{ vars.PAGES_EDITION == 'demo' && 'build/demo' || 'build' }}
+      ITCH_TARGET: ${{ vars.ITCH_TARGET }}
     steps:
       - uses: actions/checkout@v4
 
@@ -85,20 +88,21 @@ jobs:
             echo "::warning::no size-optimized engine template; exporting with the official one"
           fi
           pip install --quiet pillow  # tools/recompress.py
+          T=${ITCH_TARGET%%:*}
+          if [ -n "$T" ]; then export RB_STORE_URL="https://${T%%/*}.itch.io/${T##*/}"; fi
           bash tools/build_web.sh
-          test -f build/web_hosted/index.html
+          test -f $OUT/web_hosted/index.html
           # core packs + download chunks (tools/split_pck.py, scripts/data/pack_chunks.gd)
           for c in menu stage1 towers world; do
-            test -f build/web_hosted/index_${c}.pck.gz0.bin
-            test -f build/web_hosted/index_mobile_${c}.pck.gz0.bin
+            test -f $OUT/web_hosted/index_${c}.pck.gz0.bin
+            test -f $OUT/web_hosted/index_mobile_${c}.pck.gz0.bin
           done
-          test -f build/web_hosted/index.wasm.br0.bin
-          ls -la build/web_hosted
-          # itch.io upload: plain files in one ZIP (tools/itch_package.py)
-          test -f build/rune-bastion-itch.zip
-          test -f build/web_itch/index_mobile_world.pck
+          test -f $OUT/web_hosted/index.wasm.br0.bin
+          ls -la $OUT/web_hosted
+          # the plain-file layout itch.io serves (tools/itch_package.py)
+          test -f $OUT/web_itch/index_mobile_world.pck
 
-      - name: Checks (every string has English, fonts cover all text, scenes load only chunks they wait for, every dialog closes, heroes spawn clear, landforms leave roads and plots free, waves follow the balance curve)
+      - name: Checks (every string has English, fonts cover all text, scenes load only chunks they wait for, every dialog closes, heroes spawn clear, landforms leave roads and plots free, waves follow the balance curve, the demo never asks for full-only assets)
         run: |
           export GODOT=~/godot/godot
           pip install --quiet fonttools
@@ -109,36 +113,21 @@ jobs:
           bash tools/check_spawn.sh
           bash tools/check_land.sh
           bash tools/check_balance.sh
+          bash tools/check_demo.sh
 
       - name: Browser smoke test (headless Chrome plays the built page; nothing is published if it fails)
         run: |
           pip install --quiet playwright
-          python3 tools/browser_test.py build/web_hosted /tmp/smoke 1280 720 --play --nosw --smoke
+          python3 tools/browser_test.py $OUT/web_hosted /tmp/smoke 1280 720 --play --nosw --smoke $([ "$EDITION" = demo ] && echo --demo)
 
       - name: itch.io package test (inside an iframe from another origin, with the CDN's gzip, like itch.io)
-        run: python3 tools/itch_frame_test.py build/web_itch /tmp/itch 1280 720
+        run: python3 tools/itch_frame_test.py $OUT/web_itch /tmp/itch 1280 720
 
       - name: Publish to gh-pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./build/web_hosted
+          publish_dir: ./${{ env.OUT }}/web_hosted
           publish_branch: gh-pages
           force_orphan: true
           commit_message: "Deploy web build ${{ github.sha }}"
-
-      - name: itch.io ZIP (download from this run's page; upload it as the HTML5 file on itch.io)
-        uses: actions/upload-artifact@v4
-        with:
-          name: rune-bastion-itch
-          path: build/rune-bastion-itch.zip
-          compression-level: 0
-          retention-days: 30
-
-      - name: Push to itch.io (only with the BUTLER_API_KEY secret and the ITCH_TARGET variable)
-        if: ${{ env.BUTLER_API_KEY != '' && vars.ITCH_TARGET != '' }}
-        run: |
-          curl -sSfL -o /tmp/butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
-          mkdir -p ~/butler && unzip -q -o /tmp/butler.zip -d ~/butler && chmod +x ~/butler/butler
-          ~/butler/butler -V
-          ~/butler/butler push build/web_itch "${{ vars.ITCH_TARGET }}" --userversion "$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"

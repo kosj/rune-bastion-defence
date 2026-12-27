@@ -1,0 +1,115 @@
+# itch.io에 올릴 파일을 만듭니다(Actions 탭에서 손으로 실행): 무료 체험판(HTML5) + 유료 윈도우·리눅스판.
+#   저장소 변수 ITCH_TARGET      <계정>/<게임> (예: my-name/rune-bastion). 체험판의 "정식판 보기" 주소와 올릴 곳
+#   저장소 시크릿 BUTLER_API_KEY  itch.io API 키. "push"를 켜고 실행할 때만 씁니다
+# 공개 저장소의 실행 결과물은 누구나 받을 수 있으므로, 유료 파일은 저장소가 비공개일 때만 남깁니다.
+# 자세한 순서는 docs/itch/README.md
+name: itch.io release
+
+on:
+  workflow_dispatch:
+    inputs:
+      push:
+        description: "butler로 itch.io에 바로 올리기"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  engine:
+    uses: ./.github/workflows/web-engine.yml
+
+  release:
+    needs: engine
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Engine template from the engine job
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: web-template-*
+          merge-multiple: true
+          path: ~/rb-template
+
+      - name: Cache Godot + export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz && rm templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+
+      - name: Build the demo, Windows and Linux packages
+        run: |
+          export GODOT=~/godot/godot
+          if [ -f ~/rb-template/web_nothreads_release.zip ]; then
+            export RB_WEB_TEMPLATE=~/rb-template/web_nothreads_release.zip
+          fi
+          pip install --quiet pillow
+          bash tools/build_itch.sh
+
+      - name: Checks (the demo never asks for full-only assets, the Linux build starts and reaches a battle)
+        run: |
+          export GODOT=~/godot/godot
+          bash tools/check_demo.sh
+          build/desktop/linux/RuneBastion.x86_64 --headless --quit-after 300 2>&1 | tee /tmp/linux.log
+          ! grep -E "SCRIPT ERROR|CHUNK MISS" /tmp/linux.log
+
+      - name: Demo in a browser (played, then inside an iframe from another origin like itch.io)
+        run: |
+          pip install --quiet playwright
+          python3 tools/browser_test.py build/demo/web_hosted /tmp/smoke 1280 720 --play --nosw --smoke --demo
+          python3 tools/itch_frame_test.py build/demo/web_itch /tmp/itch 1280 720
+
+      - name: Demo ZIP (free, safe to keep on a public repository)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rune-bastion-demo-html5
+          path: build/itch/rune-bastion-demo-html5.zip
+          compression-level: 0
+          retention-days: 30
+
+      - name: Paid Windows and Linux ZIPs (private repositories only)
+        if: ${{ github.event.repository.private }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rune-bastion-desktop
+          path: |
+            build/itch/rune-bastion-windows.zip
+            build/itch/rune-bastion-linux.zip
+          compression-level: 0
+          retention-days: 7
+
+      - name: Push to itch.io
+        if: ${{ inputs.push }}
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          curl -sSfL -o /tmp/butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          mkdir -p ~/butler && unzip -q -o /tmp/butler.zip -d ~/butler && chmod +x ~/butler/butler
+          PATH="$HOME/butler:$PATH" bash tools/push_itch.sh

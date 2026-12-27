@@ -30,7 +30,7 @@ export -f run
     echo "import$o|menu_first_frame|mode=menu progress=1 stars_csv=$ALL hero=ren open=$o max_t=6"
   done
   for l in 0 1 2; do echo "level$l|RESULT won|level=$l hero=$([ $l = 2 ] && echo sera || echo kael) mode=smart speed=5 max_t=1500"; done
-  echo "elite2|RESULT (won|lost)|level=2 elite=1 mode=smart speed=5 max_t=1500"
+  echo "elite2|RESULT |level=2 elite=1 mode=smart speed=5 max_t=1500"
   echo "sheets_wide|CLOSETEST DONE fails=0|win=1280x720 mode=menu progress=1 stars_csv=3,3,3 closetest=1 max_t=900 lang=en"
   echo "sheets_tall|CLOSETEST DONE fails=0|win=430x932 mode=menu progress=1 stars_csv=3,3,3 closetest=1 max_t=900 lang=ko"
   echo "next1|DEMOEND next=다음 지역|level=1 mode=shots intro=0 nowave=1 ui=victory ui_at=3 demoend=1 lang=ko max_t=12 end_wait=20"

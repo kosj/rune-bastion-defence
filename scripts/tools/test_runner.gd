@@ -454,6 +454,8 @@ func _process(delta: float) -> void:
 					# the top bar as at the end of a real run (e.g. wave_shown=10 -> "웨이브 10/10")
 					L2.hud.set_wave(int(args["wave_shown"]), L2.waves.size())
 				L2._victory()
+				if args.has("demoend"):
+					_demo_end(L2)
 			"defeat":
 				L2._defeat()
 			"enemy":
@@ -1605,6 +1607,28 @@ func _perf_split() -> void:
 		" mixers=", L.find_children("*", "AnimationMixer", true, false).size(), " cpuparticles=", L.find_children("*", "CPUParticles3D", true, false).size())
 	get_tree().quit()
 
+
+# ---------------------------------------------------------------- demoend (the demo's last result)
+
+## demoend=1 (with ui=victory): the way forward after a win. In the demo's last region it must open
+## the full-version sheet over the result, which Esc closes without leaving the result.
+func _demo_end(L: LevelMain) -> void:
+	await get_tree().create_timer(5.0, true, false, true).timeout
+	var nb := L._modal.find_child("Next", true, false) as Button if L._modal else null
+	if nb == null:
+		print("DEMOEND FAIL no forward button")
+		return
+	if nb.text != "정식판 보기" and nb.text != tr("정식판 보기"):
+		print("DEMOEND next=%s" % nb.text)
+		return
+	nb.pressed.emit()
+	await get_tree().create_timer(0.6, true, false, true).timeout
+	var sh := _ct_top(L.hud.root)
+	var opened := sh != null and sh != L._modal
+	L.hotkey(KEY_ESCAPE)
+	await get_tree().create_timer(0.6, true, false, true).timeout
+	var closed := not is_instance_valid(sh) and is_instance_valid(L._modal)
+	print("DEMOEND next=%s sheet=%s" % [nb.text, "true" if opened and closed else "FAIL opened=%s closed=%s" % [opened, closed]])
 
 # ---------------------------------------------------------------- closetest (sheets close)
 
