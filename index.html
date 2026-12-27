@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, height=device-height, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0d18">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rune Bastion">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Rune Bastion · 룬 바스티온</title>
+<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { background: #0b0d18; color: #f4ead2; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none;
+  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+#canvas { display: block; position: absolute; inset: 0; width: 100vw; height: 100vh; }
+#canvas:focus { outline: none; }
+#status { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 40%, rgba(20,18,40,.35) 0%, rgba(10,11,24,.72) 60%, rgba(7,8,15,.94) 100%),
+    url(loading_bg.jpg) center / cover no-repeat, #0b0d18; z-index: 5; transition: opacity .6s; }
+#status.hide { opacity: 0; pointer-events: none; }
+/* RB_FONTS (tools/make_fonts.py) */
+@font-face { font-family: 'RB Logo'; src: url(data:font/woff;base64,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) format('woff'); font-display: block; }
+@font-face { font-family: 'RB Display'; src: url(data:font/woff;base64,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) format('woff'); font-display: block; }
+/* /RB_FONTS */
+/* the game's look: flat tinctures, a hard ink drop, the display faces, a pennant cut */
+.crest { width: 84px; height: 84px; margin-bottom: 16px; }
+h1 { font-family: 'RB Logo', 'Arial Black', system-ui, sans-serif; font-weight: 400; letter-spacing: .02em; margin: 0;
+  font-size: clamp(30px, 7.4vw, 72px); color: #f2f1ec; text-shadow: 0 6px 0 #13141c, 0 0 2px #13141c; }
+h2 { margin: 10px 0 36px; font-family: 'RB Display', system-ui, sans-serif; font-weight: 400; font-size: clamp(15px, 3vw, 21px);
+  color: #f2f1ec; background: #e04a3d; padding: 4px 22px 6px; transform: skewX(-12deg); box-shadow: 0 6px 0 #13141c; letter-spacing: .04em; }
+h2 span { display: inline-block; transform: skewX(12deg); }
+.bar { width: min(460px, 76vw); height: 14px; border-radius: 3px; background: #13141c; overflow: hidden; transform: skewX(-12deg);
+  box-shadow: 0 5px 0 rgba(0,0,0,.5); }
+.fill { height: 100%; width: 0%; background: #f7b92a; transition: width .25s; }
+#pct { margin-top: 12px; font-size: 14px; color: #c9cdd6; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+#tip { margin-top: 26px; max-width: min(560px, 86vw); text-align: center; font-size: 15px; line-height: 1.55; color: #a8afbf; min-height: 48px; }
+#notice { display: none; margin: 18px; padding: 14px 18px; background: #5b2b2b; border: 1px solid #b04848; border-radius: 10px; white-space: pre-line; text-align: center; }
+  z-index: 10; font-size: 18px; text-align: center; gap: 12px; }
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+<noscript>JavaScript가 필요합니다.</noscript>
+<div id="status">
+  <svg class="crest" viewBox="0 0 100 100">
+    <path d="M50 10 L86 20 L83 58 Q77 82 50 95 Q23 82 17 58 L14 20 Z" fill="#13141c" transform="translate(0 5)"/>
+    <path d="M50 6 L86 16 L83 54 Q77 78 50 91 Q23 78 17 54 L14 16 Z" fill="#383f5c" stroke="#13141c" stroke-width="4"/>
+    <path d="M32 68 V40 l6-6 6 6 v6 h12 v-6 l6-6 6 6 v28 Z" fill="#f2f1ec" stroke="#13141c" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M44 68 v-9 a6 6 0 0 1 12 0 v9 Z" fill="#13141c"/>
+    <path d="M50 15 l3 7 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1 Z" fill="#f7b92a" stroke="#13141c" stroke-width="1.5" stroke-linejoin="round"/></svg>
+  <h1>RUNE BASTION</h1>
+  <h2><span id="sub">룬 바스티온 · 왕국 수호전</span></h2>
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div id="pct">전장을 준비하는 중... 0%</div>
+  <div id="tip"></div>
+  <div id="notice"></div>
+</div>
+<script>
+// --- loader: the engine and the packs ship compressed in parts (*.gz.bin, plus *.br.bin where
+// Brotli pays off), inflated in the browser with DecompressionStream. Brotli is used where the
+// browser inflates it natively (Safari 18.4+, Firefox 147+), gzip elsewhere. "plain" entries
+// (tools/itch_package.py: hosts such as itch.io that compress on their own) are single files
+// fetched as they are. ---
+const RB_BUILD = "202612271701-4ea314d";
+window.RB_STORE = "";  // the full game's store page (demo builds, tools/package_web.py)
+(function () {
+  const GZ = {"index.pck": {"parts": ["index.pck.gz0.bin"], "size": 2460844, "gz": 2369529, "mime": "application/octet-stream"}, "index.wasm": {"parts": ["index.wasm.gz0.bin"], "size": 28780564, "gz": 7287207, "mime": "application/wasm", "br": {"parts": ["index.wasm.br0.bin"], "gz": 5024909}}, "index_menu.pck": {"parts": ["index_menu.pck.gz0.bin"], "size": 6307664, "gz": 5962414, "mime": "application/octet-stream"}, "index_mobile.pck": {"parts": ["index_mobile.pck.gz0.bin"], "size": 2460844, "gz": 2369522, "mime": "application/octet-stream"}, "index_mobile_menu.pck": {"parts": ["index_mobile_menu.pck.gz0.bin"], "size": 6307664, "gz": 5962414, "mime": "application/octet-stream"}, "index_mobile_stage1.pck": {"parts": ["index_mobile_stage1.pck.gz0.bin", "index_mobile_stage1.pck.gz1.bin"], "size": 28329828, "gz": 25030018, "mime": "application/octet-stream"}, "index_mobile_towers.pck": {"parts": ["index_mobile_towers.pck.gz0.bin"], "size": 9790632, "gz": 9326478, "mime": "application/octet-stream"}, "index_mobile_world.pck": {"parts": ["index_mobile_world.pck.gz0.bin"], "size": 8917116, "gz": 8193388, "mime": "application/octet-stream"}, "index_stage1.pck": {"parts": ["index_stage1.pck.gz0.bin", "index_stage1.pck.gz1.bin", "index_stage1.pck.gz2.bin"], "size": 40685284, "gz": 40417811, "mime": "application/octet-stream"}, "index_towers.pck": {"parts": ["index_towers.pck.gz0.bin", "index_towers.pck.gz1.bin"], "size": 19034492, "gz": 18964648, "mime": "application/octet-stream"}, "index_world.pck": {"parts": ["index_world.pck.gz0.bin"], "size": 9611888, "gz": 9483866, "mime": "application/octet-stream"}};      // file -> {parts, size, gz, mime, br: {parts, gz}, plain}
+  const CHUNKS = ["menu", "stage1", "towers", "world"];  // download chunks after the core pack, in order (scripts/data/pack_chunks.gd)
+  window.RB_GZ = GZ;
+  const canInflate = (f) => { try { new DecompressionStream(f); return true; } catch (e) { return false; } };
+  const BR = canInflate('brotli');
+  // Phones and tablets get index_mobile*.pck: the same game with GPU-compressed (ETC2) 3D textures,
+  // size-capped for small screens - less to download and 4-8x less GPU memory. Only when the
+  // browser can actually sample ETC2 textures; ?pack=mobile|desktop overrides for testing.
+  let pack = 'index';
+  if (GZ['index_mobile.pck']) {
+    const q = new URLSearchParams(location.search).get('pack');
+    const ua = navigator.userAgent;
+    const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+    let want = q ? q === 'mobile' : (/Android|iPhone|iPad|iPod|Mobile/i.test(ua) || touchMac);
+    if (want) {
+      try {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        want = !!(gl && gl.getExtension('WEBGL_compressed_texture_etc'));
+        const lose = gl && gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+      } catch (e) { want = false; }
+    }
+    if (want) { pack = 'index_mobile'; console.log('[RB] mobile pack (ETC2 textures)'); }
+  }
+  window.RB_PACK = pack;
+  const ver = RB_BUILD ? '?v=' + RB_BUILD : '';
+  const variant = (key) => GZ[key].plain ? { parts: GZ[key].parts, z: GZ[key].size, fmt: '' }
+    : (BR && GZ[key].br) ? { parts: GZ[key].br.parts, z: GZ[key].br.gz, fmt: 'brotli' }
+                         : { parts: GZ[key].parts, z: GZ[key].gz, fmt: 'gzip' };
+  const handled = (key) => GZ[key] && (GZ[key].plain || 'DecompressionStream' in window);
+  const origFetch = window.fetch.bind(window);
+  // start the engine and core-pack downloads now, before the engine script has even loaded
+  const early = {};
+  for (const key of ['index.wasm', pack + '.pck']) {
+    if (handled(key))
+      for (const p of variant(key).parts) early[p] = origFetch(p + ver, { cache: 'force-cache' });
+  }
+  const prog = {};  // file -> download progress 0..1
+  window.fetch = async function (input, init) {
+    const url = (typeof input === 'string') ? input : input.url;
+    const name = url.split('?')[0];
+    const key = Object.keys(GZ).find((k) => name === k || name.endsWith('/' + k));
+    if (!key || !handled(key)) return origFetch(input, init);
+    const v = variant(key);
+    const base = url.substring(0, url.lastIndexOf('/') + 1);
+    const stream = new ReadableStream({
+      async start(controller) {
+        let got = 0;
+        const tick = (n) => { got += n; if (v.z) prog[key] = Math.min(0.99, got / v.z); };
+        for (const p of v.parts) {
+          let rp = (!base && early[p]) || null;
+          if (rp) delete early[p];
+          const r = await (rp || origFetch(base + p + ver, { cache: 'force-cache' }));
+          if (!r.ok) { controller.error(new Error('HTTP ' + r.status + ' ' + p)); return; }
+          if (p.endsWith('.txt')) {
+            // base64 text part (for hosts that only serve web/text file types)
+            const txt = (await r.text()).replace(/\s+/g, '');
+            if (Uint8Array.fromBase64) { const u = Uint8Array.fromBase64(txt); tick(u.length); controller.enqueue(u); continue; }
+            const SL = 4 * 1024 * 1024;
+            for (let o = 0; o < txt.length; o += SL) {
+              const bin = atob(txt.substring(o, o + SL));
+              const u = new Uint8Array(bin.length);
+              for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+              tick(u.length);
+              controller.enqueue(u);
+            }
+            continue;
+          }
+          const reader = r.body.getReader();
+          for (;;) { const { done, value } = await reader.read(); if (done) break; tick(value.length); controller.enqueue(value); }
+        }
+        prog[key] = 1;
+        console.log('[RB] fetched ' + key + ' (' + (v.fmt || 'plain') + ') at ' + Math.round(performance.now()) + 'ms');
+        controller.close();
+        fetched(key);
+      }
+    });
+    const body = v.fmt ? stream.pipeThrough(new DecompressionStream(v.fmt)) : stream;
+    return new Response(body, { status: 200, headers: { 'Content-Type': GZ[key].mime } });
+  };
+  // --- download chunks (scripts/autoload/content.gd): fetched one after another once the engine
+  // and the core pack are in, while the title screen already runs; handed to the engine's file
+  // system when the game polls rbChunks() ---
+  const C = {};
+  const list = CHUNKS.filter((c) => GZ[pack + '_' + c + '.pck']);
+  for (const c of list) C[c] = { state: 'pending', buf: null, tries: 0 };
+  const done = new Set();
+  let started = false;
+  function fetched(key) {
+    done.add(key);
+    if (!started && done.has(pack + '.pck') && (done.has('index.wasm') || !GZ['index.wasm'])) {
+      started = true;
+      // first visit: one chunk at a time, so the earliest-needed one gets all the bandwidth;
+      // when every chunk is already in the service-worker cache, read them all at once
+      allCached().then((all) => { if (all) list.forEach((c, i) => load(i, false)); else load(0, true); });
+    }
+  }
+  async function allCached() {
+    if (!RB_BUILD || !('caches' in window) || !navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
+    try {
+      for (const c of list) if (!(await caches.match(variant(pack + '_' + c + '.pck').parts[0] + ver))) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+  function load(i, chain) {
+    if (i >= list.length) return;
+    const c = list[i], file = pack + '_' + c + '.pck', s = C[c];
+    s.state = 'loading';
+    fetch(file).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+      .then((ab) => { s.buf = new Uint8Array(ab); s.state = 'fetched'; if (chain) load(i + 1, true); })
+      .catch((err) => { console.error('[RB] chunk ' + c, err); s.state = 'error'; setTimeout(() => load(i, chain), Math.min(10000, 1500 * ++s.tries)); });
+  }
+  window.rbChunks = function () {
+    if (!list.length) return 'none';
+    return list.map((c) => {
+      const s = C[c];
+      if (s.buf && s.state === 'fetched') {
+        try { engine.copyToFS('/tmp/rb_' + c + '.pck', s.buf); s.buf = null; s.state = 'ready'; }
+        catch (e) { console.error('[RB] chunk mount ' + c, e); }
+      }
+      const f = pack + '_' + c + '.pck';
+      return c + ':' + s.state + ':' + (s.state === 'ready' ? 1 : (prog[f] || 0)).toFixed(3) + ':' + (GZ[f].gz || 1);
+    }).join(';');
+  };
+})();
+</script>
+<script src="index.js"></script>
+<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":80536348,"index.wasm":28780564},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+GODOT_CONFIG.mainPack = window.RB_PACK + '.pck';
+if ((window.RB_GZ || {})[GODOT_CONFIG.mainPack])
+  GODOT_CONFIG.fileSizes = Object.assign({}, GODOT_CONFIG.fileSizes, { [GODOT_CONFIG.mainPack]: window.RB_GZ[GODOT_CONFIG.mainPack].size });
+// install as an app (Android/desktop Chrome): keep the browser's prompt for the in-game button
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__rbInstall = e; });
+window.rbCanInstall = () => !!window.__rbInstall;
+window.rbInstall = () => { const e = window.__rbInstall; if (!e) return false; window.__rbInstall = null; e.prompt(); return true; };
+// anonymous play statistics (Google Analytics 4, scripts/autoload/analytics.gd). Google's tag is
+// loaded only when the game turns statistics on (Settings, on by default) and never on a local test
+// server. Inside a portal's iframe the analytics cookie is third-party, so it needs SameSite=None;
+// browsers that block such cookies anyway get the player id from this page's own storage instead.
+window.rbStats = (function () {
+  const ID = 'G-4BSCR1K1LM';
+  const host = location.hostname;
+  const local = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(host);
+  const platform = /(^|\.)itch\.(zone|io)$/.test(host) ? 'itch' : /\.github\.io$/.test(host) ? 'github'
+    : /crazygames/.test(host) ? 'crazygames' : 'web';
+  let started = false;
+  function start() {
+    if (started || local) return;
+    started = true;
+    let cid = null;
+    try {
+      cid = localStorage.getItem('rb_cid');
+      if (!cid) { cid = Math.floor(Math.random() * 2147483647) + '.' + Math.floor(Date.now() / 1000); localStorage.setItem('rb_cid', cid); }
+    } catch (e) { cid = null; }
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    gtag('js', new Date());
+    gtag('set', { platform: platform, app_version: RB_BUILD || 'dev' });
+    const cfg = { cookie_flags: 'SameSite=None;Secure', allow_google_signals: false, allow_ad_personalization_signals: false };
+    if (cid) cfg.client_id = cid;
+    gtag('config', ID, cfg);
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
+    document.head.appendChild(s);
+  }
+  return {
+    enable(on) {
+      window['ga-disable-' + ID] = !on;
+      if (on) start();
+    },
+    event(name, json) {
+      if (!started || window['ga-disable-' + ID]) return;
+      try { gtag('event', name, JSON.parse(json)); } catch (e) {}
+    },
+  };
+})();
+window.rbStandalone = () => window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+// no service worker inside someone else's page (itch.io and other portals embed the game in an
+// iframe on a domain shared by many games): their HTTP cache does the job there
+const RB_FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+if (!RB_FRAMED && 'serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+const engine = new Engine(GODOT_CONFIG);
+(function () {
+  const status = document.getElementById('status');
+  const fill = document.getElementById('fill');
+  const pct = document.getElementById('pct');
+  const notice = document.getElementById('notice');
+  const tip = document.getElementById('tip');
+  let lang = 'ko';
+  try { lang = localStorage.getItem('rb_lang') || ''; } catch (e) {}
+  if (lang !== 'ko' && lang !== 'en' && lang !== 'ja') lang = /^ko/i.test(navigator.language || '') ? 'ko' : (/^ja/i.test(navigator.language || '') ? 'ja' : 'en');
+  const JA = lang === 'ja';
+  const EN = lang === 'en';
+  const L = JA ? { prep: '戦場を準備しています... ', init: 'エンジンを起動しています... ', fail: '読み込みに失敗しました: ',
+      need: 'WebGL2に対応した最新のブラウザ(Chrome、Safari 16.4以上、Edge、Firefox)で開いてください。',
+      missing: '必要なブラウザ機能がありません:\n' }
+    : EN ? { prep: 'Preparing the battlefield... ', init: 'Starting the engine... ', fail: 'Loading failed: ',
+      need: 'Please open this page in an up-to-date browser with WebGL2 (Chrome, Safari 16.4+, Edge, Firefox).',
+      missing: 'Required browser features are missing:\n' }
+    : { prep: '전장을 준비하는 중... ', init: '엔진 초기화 중... ', fail: '로딩 실패: ',
+      need: 'WebGL2를 지원하는 최신 브라우저(Chrome, Safari 16.4+, Edge, Firefox)에서 열어주세요.',
+      missing: '필요한 브라우저 기능이 없습니다:\n' };
+  if (JA) {
+    document.documentElement.lang = 'ja';
+    document.getElementById('sub').textContent = 'DEFENDER OF THE REALM';
+    pct.textContent = L.prep + '0%';
+  }
+  if (EN) {
+    document.documentElement.lang = 'en';
+    document.getElementById('sub').textContent = 'DEFENDER OF THE REALM';
+    pct.textContent = L.prep + '0%';
+  }
+  const tips = JA ? [
+    '空いている建設地をタップすると弓兵・兵舎・魔法使い・砲兵のタワーを建てられます。',
+    'オーク突撃兵は重装甲!魔法使いの塔の魔法ダメージが効果的です。',
+    'ガーゴイルは空を飛びます。兵舎と砲兵は攻撃できません。',
+    '髑髏ボタンで次のウェーブを早く呼ぶとボーナスゴールドがもらえます。',
+    '英雄をタップしてから地面をタップすると、好きな場所へ移動します。',
+    'レベル3のタワーは二つの専門化から一つを選べます。',
+    '専門化したタワーは特殊能力をもう一つ習得できます。',
+    '骸骨騎士は倒れても一度だけ起き上がります。魔法が特効!',
+    '英雄は戦闘経験を積むほどランクが上がり、才能を習得します。',
+  ] : EN ? [
+    'Tap an empty build plot to raise Archer, Barracks, Mage or Artillery towers.',
+    'Orc raiders wear heavy armor! Magic damage from mage towers works best.',
+    'Gargoyles fly. Barracks and artillery cannot hit them.',
+    'Call the next wave early with the skull button for bonus gold.',
+    'Tap your hero, then tap the ground to send them anywhere.',
+    'Level 3 towers can specialize into one of two masteries.',
+    'Specialized towers can learn one more special ability.',
+    'Skeleton knights get back up once after falling. Magic is their bane!',
+    'Your hero ranks up with battle experience and learns talents.',
+  ] : [
+    '빈 건설 부지를 탭하면 궁수 · 병영 · 마법사 · 포병 타워를 지을 수 있습니다.',
+    '오크 돌격병은 중장갑! 마법사 탑의 마법 피해가 효과적입니다.',
+    '가고일은 하늘을 납니다. 병영과 포병은 공격할 수 없어요.',
+    '해골 버튼으로 다음 웨이브를 일찍 부르면 보너스 골드를 받습니다.',
+    '영웅 카엘을 탭한 뒤 땅을 탭하면 원하는 곳으로 이동합니다.',
+    '3레벨 타워는 두 가지 전문화 중 하나를 선택할 수 있습니다.',
+    '전문화한 타워는 특수 능력을 하나 더 배울 수 있습니다.',
+    '해골 기사는 쓰러져도 한 번 다시 일어납니다. 마법이 특효!',
+    '영웅은 전투 경험이 쌓일수록 등급이 오르고 재능을 배웁니다.',
+  ];
+  let ti = 0;
+  const showTip = () => { tip.textContent = '💡 ' + tips[ti++ % tips.length]; };
+  showTip(); const tipTimer = setInterval(showTip, 3500);
+  function fail(err) {
+    console.error(err);
+    notice.style.display = 'block';
+    notice.textContent = L.fail + (err && err.message ? err.message : err) + '\n' + L.need;
+  }
+  const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+  if (missing.length) { fail(L.missing + missing.join('\n')); return; }
+  engine.startGame({
+    onProgress: function (cur, total) {
+      if (cur > 0 && total > 0) {
+        const p = Math.min(100, Math.round(cur / total * 100));
+        fill.style.width = p + '%';
+        pct.textContent = (p < 100 ? L.prep : L.init) + p + '%';
+      }
+    },
+  }).then(() => {
+    clearInterval(tipTimer);
+    console.log('[RB] engine started at ' + Math.round(performance.now()) + 'ms');
+    status.classList.add('hide');
+    setTimeout(() => status.remove(), 700);
+  }, fail);
+}());
+</script>
+</body>
+</html>
+
