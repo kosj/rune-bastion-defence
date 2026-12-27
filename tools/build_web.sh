@@ -75,6 +75,8 @@ if [ "${MOBILE_PACK:-1}" = "1" ]; then
       # a GLB identical to the desktop one keeps its import hash: drop the cached import too, or its
       # maps are never extracted again and the model ships untextured
       rm -f .godot/imported/$n.glb-*
+      # distance meshes of the phone mesh (tools/pipeline/make_lods.sh)
+      if [ -f "mobile/lods/$n.lods" ]; then cp "mobile/lods/$n.lods" assets/lods/; fi
     done
     timeout 1800 $GODOT --headless --path . --import >/dev/null 2>&1 || true
     python3 tools/patch_imports.py --mobile

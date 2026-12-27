@@ -82,4 +82,13 @@ for f in glob.glob("assets/**/*.import", recursive=True):
     if s != o:
         open(f, "w").write(s)
         changed += 1
+# models with precomputed distance meshes (tools/pipeline/make_lods.sh) attach them while importing
+for f in glob.glob("assets/lods/*.lods"):
+    imp = "assets/models/%s.glb.import" % os.path.basename(f)[:-5]
+    if os.path.exists(imp):
+        o = open(imp).read()
+        s = re.sub(r'import_script/path="[^"]*"', 'import_script/path="res://scripts/tools/lod_import.gd"', o)
+        if s != o:
+            open(imp, "w").write(s)
+            changed += 1
 print("patched", changed, "import files", "(mobile: ETC2/ASTC + size caps)" if MOBILE else "")
