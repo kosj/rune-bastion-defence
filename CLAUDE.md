@@ -1,6 +1,6 @@
 # Rune Bastion: 작업 지침
 
-Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스크톱·모바일)이 주 배포 대상입니다. `main`에 푸시하면 CI가 빌드해 GitHub Pages에 올립니다. 자세한 구조는 README, 로딩과 성능은 `docs/PERFORMANCE.md`에 있습니다.
+Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스크톱·모바일)이 주 배포 대상입니다. `main`에 푸시하면 CI가 **체험판**을 빌드해 GitHub Pages에 올립니다(전체 게임은 itch.io에서 판매. 저장소 변수 `PAGES_EDITION=full`이면 전체 게임). 자세한 구조는 README, 로딩과 성능은 `docs/PERFORMANCE.md`에 있습니다.
 
 ## 자주 쓰는 명령
 - 임포트(새 파일·새 `class_name` 뒤 필수): `godot --headless --path . --import`

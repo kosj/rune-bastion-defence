@@ -70,7 +70,7 @@ Kingdom Rush · Bloons TD 6 계열(경로형 타워 디펜스 + 영웅 + 스킬 
 - **서비스 워커**: 게임이 다른 페이지의 iframe 안에 있으면(itch.io 등) 셸이 서비스 워커를 등록하지 않습니다. itch.io의 게임 주소는 여러 게임이 함께 쓰는 도메인이라서입니다. 캐시는 브라우저의 HTTP 캐시가 맡고, 파일 주소의 빌드 ID(`?v=`)가 새 버전과 옛 버전이 섞이는 것을 막습니다.
 - **제한**: itch.io는 파일 1000개, 풀었을 때 500MB, 파일 하나 200MB까지 받습니다. `itch_package.py`가 넘으면 멈춥니다(체험판은 24개, 163MB).
 - **확인**: `python3 tools/itch_frame_test.py build/demo/web_itch /tmp/itch`가 다른 출처의 iframe 안에서, CDN처럼 gzip으로 보내는 서버로 게임을 열어 엔진 시작, 청크 4개 도착, 서비스 워커 없음, 오류 없음을 확인합니다.
-- **GitHub Pages의 판**: 저장소 변수 `PAGES_EDITION`이 `demo`면 Pages에도 체험판을 올립니다. 없으면 지금처럼 전체 게임입니다.
+- **GitHub Pages의 판**: Pages에는 체험판을 올립니다(전체 게임은 itch.io에서 판매). 저장소 변수 `PAGES_EDITION`을 `full`로 두면 다시 전체 게임을 올립니다.
 - **그림과 영상**: `tools/promo/make_media.sh`가 커버(630x500), GIF, 스크린샷, 짧은 영상을 `docs/itch/media`에 만듭니다. itch는 마우스를 올릴 때까지 커버의 첫 프레임만 보여 주므로 첫 프레임은 싸움 장면입니다. 카메라가 돌면 모든 픽셀이 바뀌어 13MB가 넘었고, 멈추니 3MB 안에 듭니다.
 
 ## 플레이 통계 (Google Analytics 4)

@@ -458,7 +458,7 @@ Noto Sans CJK, Black Han Sans, Dela Gothic One (SIL Open Font License)	Noto Sans
 무한 모드와 매일 바뀌는 오늘의 도전	Endless mode and a new Daily Challenge every day
 윈도우·리눅스용 다운로드. 설치도 인터넷 연결도 필요 없습니다	A download for Windows and Linux. No installer, no internet connection needed
 체험판 진행은 정식판으로 옮길 수 있습니다. 저장 코드를 복사해 정식판의 설정 → 가져오기에 붙여 넣으세요.	Your demo progress carries over: copy the save code and paste it under Settings → Import in the full game.
-정식판은 이 게임의 itch.io 페이지에서 받을 수 있습니다. 저장 코드를 복사해 정식판의 설정 → 가져오기에 붙여 넣으면 진행이 이어집니다.	The full game is on this game's itch.io page. Copy the save code and paste it under Settings → Import there to keep your progress.
+정식판은 itch.io에 윈도우·리눅스용으로 출시할 예정입니다. 저장 코드를 복사해 두었다가 정식판의 설정 → 가져오기에 붙여 넣으면 진행이 이어집니다.	The full game is coming to itch.io for Windows and Linux. Copy your save code now and paste it under Settings → Import in the full game to carry on.
 저장 코드 복사	Copy Save Code
 정식판 보기	Get Full Game
 %s · 정식판	%s · Full Game

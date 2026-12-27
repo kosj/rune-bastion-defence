@@ -1247,6 +1247,24 @@ func _selftest() -> void:
 	Game._apply_config(cf)
 	ok = ok and Game.stars.size() == DB.LEVELS.size() and Game.stars[4] == 3 and Game.stars[5] == 0
 	print("SELFTEST old save stars=", Game.stars, " unlocked6=", Game.unlocked(5), " unlocked7=", Game.unlocked(6))
+	# a full game's save opened in the demo (GitHub Pages switched from one to the other) loses nothing
+	var was_demo := Edition.demo
+	Game.reset_progress()
+	for i in Game.stars.size():
+		Game.stars[i] = 1 + i % 3
+	Game.hero_xp = {"aldric": 900.0}
+	Game.hero_id = "aldric"
+	var full_code := Game.export_code()
+	var full_stars := Game.stars.duplicate()
+	Edition.demo = true
+	var derr := Game.import_code(full_code)
+	var locked := not Game.unlocked(Edition.DEMO_LEVELS) and Game.unlocked(0) and Game.hero_id == "kael"
+	var back := Game.export_code()
+	Edition.demo = was_demo
+	derr += Game.import_code(back)
+	var kept := derr == "" and Game.stars == full_stars and is_equal_approx(float(Game.hero_xp.get("aldric", 0)), 900.0)
+	ok = ok and locked and kept
+	print("SELFTEST full save through the demo: kept=", kept, " locked=", locked)
 	# notices broken into lines by hand must be broken after translation, or they stay Korean
 	Lang.apply("en")
 	var lines: Array = ["영웅 화면에서 재능 포인트를 사용하세요", "전문화한 타워를 다시 탭하면 특수 능력을 배울 수 있어요."]

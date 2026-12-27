@@ -496,7 +496,7 @@ const T := {
 	"정식판 보기": "Get Full Game",
 	"정식판에서 만나기": "In the Full Game",
 	"정식판에서 이어집니다": "The Story Goes On",
-	"정식판은 이 게임의 itch.io 페이지에서 받을 수 있습니다. 저장 코드를 복사해 정식판의 설정 → 가져오기에 붙여 넣으면 진행이 이어집니다.": "The full game is on this game's itch.io page. Copy the save code and paste it under Settings → Import there to keep your progress.",
+	"정식판은 itch.io에 윈도우·리눅스용으로 출시할 예정입니다. 저장 코드를 복사해 두었다가 정식판의 설정 → 가져오기에 붙여 넣으면 진행이 이어집니다.": "The full game is coming to itch.io for Windows and Linux. Copy your save code now and paste it under Settings → Import in the full game to carry on.",
 	"정예 도전": "Elite Challenge",
 	"정예 도전 1회 성공": "Win an Elite Challenge",
 	"정예 도전 성공!": "Elite Challenge complete!",

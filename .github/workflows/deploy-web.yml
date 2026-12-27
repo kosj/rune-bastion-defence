@@ -30,11 +30,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      # which edition GitHub Pages serves: repository variable PAGES_EDITION = full (default) or demo.
-      # Set it to "demo" before the paid version goes on sale, or the whole game stays free here.
+      # which edition GitHub Pages serves: the free demo, because the full game is sold on
+      # itch.io. Repository variable PAGES_EDITION = full puts the whole game back here.
       # The itch.io files (demo ZIP, Windows, Linux) come from itch-release.yml.
-      EDITION: ${{ vars.PAGES_EDITION || 'full' }}
-      OUT: ${{ vars.PAGES_EDITION == 'demo' && 'build/demo' || 'build' }}
+      EDITION: ${{ vars.PAGES_EDITION == 'full' && 'full' || 'demo' }}
+      OUT: ${{ vars.PAGES_EDITION == 'full' && 'build' || 'build/demo' }}
       ITCH_TARGET: ${{ vars.ITCH_TARGET }}
     steps:
       - uses: actions/checkout@v4

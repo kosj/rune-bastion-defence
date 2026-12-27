@@ -39,7 +39,7 @@ static func open(parent: Control, from: String) -> Control:
 		vb.add_child(hb)
 	var url := Edition.store_url()
 	var note := UI.ink("체험판 진행은 정식판으로 옮길 수 있습니다. 저장 코드를 복사해 정식판의 설정 → 가져오기에 붙여 넣으세요." if url != ""
-		else "정식판은 이 게임의 itch.io 페이지에서 받을 수 있습니다. 저장 코드를 복사해 정식판의 설정 → 가져오기에 붙여 넣으면 진행이 이어집니다.", UI.T_SMALL, UI.MUTED)
+		else "정식판은 itch.io에 윈도우·리눅스용으로 출시할 예정입니다. 저장 코드를 복사해 두었다가 정식판의 설정 → 가져오기에 붙여 넣으면 진행이 이어집니다.", UI.T_SMALL, UI.MUTED)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size.x = w
 	vb.add_child(note)
