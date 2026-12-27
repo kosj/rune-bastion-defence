@@ -579,6 +579,18 @@ func _open_card(i: int) -> void:
 	meta.add_child(UI.stat("heart", tr("생명 %d") % (10 if Game.difficulty == 1 else int(d["lives"])), 16))
 	meta.add_child(UI.stat("coin", tr("시작 골드 %d") % int(int(d["gold"]) * (1.3 if Game.difficulty == 2 else 1.0)), 16))
 	info.add_child(meta)
+	# what this region does to the battlefield every third wave
+	var ph: Dictionary = DB.PHENOMENA.get(d["id"], {})
+	if not ph.is_empty():
+		var pr := HBoxContainer.new()
+		pr.add_theme_constant_override("separation", 10)
+		pr.add_child(UI.icon(Assets.tex(ph["icon"]), 36))
+		var pl := UI.ink(tr("%d웨이브마다 %s: %s") % [Phenomena.EVERY, tr(ph["name"]), tr(ph["short"])], 16, UI.INK_SOFT)
+		pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pr.add_child(pl)
+		vb.add_child(pr)
 	# enemies of this region (unmet ones as silhouettes)
 	var types := []
 	for wv in d["waves"]:

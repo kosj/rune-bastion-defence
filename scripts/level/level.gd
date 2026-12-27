@@ -1709,7 +1709,7 @@ func _on_radial_preview(id: String) -> void:
 			var ad := DB.ability_def(tw.type, tw.mastery)
 			hud.show_info(tr("특수 능력 · ") + tr(ad["name"]), ad["desc"], [["coin", "%d" % DB.ability_cost(tw.type, tw.mastery)]])
 		elif id == "sell":
-			hud.show_info("타워 판매", "한 번 더 탭하면 판매합니다.", [["coin", tr("+%d 골드") % tw.sell_value()]])
+			hud.show_info("타워 판매", "한 번 더 탭하면 판매합니다." if wave_idx >= 0 else "한 번 더 탭하면 판매합니다. 첫 웨이브 전에는 전액을 돌려받습니다.", [["coin", tr("+%d 골드") % tw.sell_value()]])
 		elif id == "priority":
 			hud.show_info(tr("공격 우선순위: ") + tr(PRIORITY_NAMES[tw.priority]), "탭할 때마다 변경: 선두(가장 앞선 적) → 강적(체력 최대) → 근접(가장 가까운 적)")
 
@@ -2370,6 +2370,7 @@ const LEAK_TIPS := {
 	"ogre_king": "오우거 왕은 병사를 기절시키고 주변 적을 빠르게 해요. 길 끝 쪽에 마지막 방어선을 두세요.",
 	"rogue": "그림자 도적은 궁수와 포병이 보지 못해요. 길목에 마법 탑이나 병영을 두세요.",
 	"shield": "오크 방패병 곁의 적은 물리 피해를 덜 받아요. 마법 탑으로 방패병부터 쓰러뜨리세요.",
+	"shade": "그림자 왕은 모습을 감추고 도적을 불러요. 마법사 탑은 숨은 적도 보고, 등대를 켜면 도적이 드러나요.",
 	"spear": "고블린 투창병은 멈춰 서서 병사를 노려요. 궁수로 먼저 잡거나 병사를 가까이 붙이세요.",
 }
 const GENERAL_TIPS := [
@@ -2378,6 +2379,8 @@ const GENERAL_TIPS := [
 	"유성 낙하는 적이 뭉쳤을 때 쓰면 효과가 커요.",
 	"레벨 3 타워의 전문화가 전세를 뒤집어요. 상황에 맞는 쪽을 고르세요.",
 	"전문화한 타워를 다시 탭하면 특수 능력을 배울 수 있어요.",
+	"빛나는 룬이 있는 부지에 지은 타워는 더 강해요. 룬에 어울리는 타워를 고르세요.",
+	"지역 현상은 세 웨이브마다 찾아와요. 왼쪽 위 카드를 탭하면 무엇이 달라지는지 볼 수 있어요.",
 ]
 
 func _defeat_tip() -> String:

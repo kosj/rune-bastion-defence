@@ -407,3 +407,47 @@ Noto Sans CJK, Black Han Sans, Dela Gothic One (SIL Open Font License)	Noto Sans
 ✓ 정예 배지 획득	✓ Elite badge earned
 정예 도전: 마지막 %d웨이브, 강한 적, 생명 %d, %s — 첫 성공 시 영웅 경험치 +%d	Elite Challenge: the last %d waves, tougher enemies, %d lives, %s — first win gives Hero XP +%d
 익명 플레이 통계 보내기 (게임 개선용)	Send anonymous play statistics (to improve the game)
+%d웨이브마다 %s: %s	Every %d waves, %s: %s
+%d초 뒤	in %d s
+%d웨이브 뒤	in %d waves
+공격 중단!	Out of action!
+한 번 더 탭하면 판매합니다. 첫 웨이브 전에는 전액을 돌려받습니다.	Tap again to sell. Before the first wave you get everything back.
+그림자 왕은 모습을 감추고 도적을 불러요. 마법사 탑은 숨은 적도 보고, 등대를 켜면 도적이 드러나요.	The Shadow King vanishes and calls rogues. Mage towers see hidden enemies, and a lit beacon exposes the rogues.
+빛나는 룬이 있는 부지에 지은 타워는 더 강해요. 룬에 어울리는 타워를 고르세요.	A tower built on a glowing rune is stronger. Pick the tower that suits the rune.
+지역 현상은 세 웨이브마다 찾아와요. 왼쪽 위 카드를 탭하면 무엇이 달라지는지 볼 수 있어요.	The region's phenomenon comes every third wave. Tap the card at the top left to see what it changes.
+매의 룬	Hawk Rune
+힘의 룬	Rune of Power
+바람의 룬	Wind Rune
+이 자리에 지은 타워는 사거리가 20% 넓어집니다 (병영은 집결 범위 40%)	A tower built here has 20% more range (barracks: 40% more rally range)
+이 자리에 지은 타워는 피해가 20% 커집니다 (병영은 병사의 피해와 체력)	A tower built here deals 20% more damage (barracks: soldiers' damage and health)
+이 자리에 지은 타워는 공격이 20% 빨라집니다 (병영은 병사가 30% 빨리 돌아옵니다)	A tower built here attacks 20% faster (barracks: soldiers return 30% sooner)
+강물 범람	River Flood
+다리 위의 적이 느려집니다	Enemies on the bridges slow down
+강물이 다리까지 차올라 다리를 건너는 지상 적이 절반 속도로 느려집니다. 다리 곁에 화력을 모아 두세요.	The river rises over the bridges, and ground enemies cross them at half speed. Gather your firepower beside the bridges.
+눈보라	Blizzard
+타워 사거리 감소 · 적도 느려집니다	Less tower range · enemies slow too
+눈보라가 시야를 가려 타워 사거리가 15% 줄지만, 적도 22% 느려집니다. 길에 바짝 붙은 부지와 병사가 믿음직합니다.	Driving snow cuts tower range by 15%, but enemies are 22% slower too. Plots close to the road and soldiers are your best bet.
+보름달	Full Moon
+마법 피해 증가 · 늑대와 박쥐가 빨라집니다	More magic damage · wolves and bats speed up
+달빛에 숨은 적이 모두 드러나고 마법사 탑의 피해가 30% 커집니다. 대신 늑대와 박쥐가 25% 빨라집니다.	Moonlight exposes every hidden enemy and mage towers deal 30% more damage. But wolves and bats run 25% faster.
+낙석	Rockslide
+표시된 곳에 바위가 떨어집니다	Rocks fall on the marked spots
+협곡 벽이 무너져 길 위로 바위가 떨어집니다. 맞으면 적도 아군도 크게 다치니, 붉은 원 안의 병사와 영웅을 물리세요.	The gorge walls give way and rocks fall on the road. They hurt friend and foe alike, so move soldiers and the hero out of the red circles.
+용암 분출	Eruption
+용암이 길을 불태웁니다	Lava sets the road on fire
+용암 호수에서 불덩이가 솟아 길에 떨어지고, 떨어진 자리는 한동안 불탑니다. 적을 불길 위에 붙잡아 두면 큰 피해를 줍니다.	Fireballs rise from the lava lakes and land on the road, which burns for a while. Hold enemies in the flames to hurt them badly.
+치유의 물보라	Healing Spray
+아군이 회복하고 포병이 느려집니다	Your units heal · artillery slows down
+폭포의 물보라가 영웅과 병사를 1초에 6%씩 회복시킵니다. 대신 화약이 젖어 포병 요새의 공격이 25% 느려집니다.	Spray from the falls heals the hero and soldiers by 6% a second. But the powder gets wet, and artillery fires 25% slower.
+망령의 시간	Hour of the Dead
+쓰러진 적이 해골로 일어납니다	The fallen rise as skeletons
+망령이 깨어난 동안 쓰러진 지상 적이 해골 병사로 다시 일어납니다(최대 6). 광역 공격과 병사로 두 번째 물결에 대비하세요.	While the spirits are awake, fallen ground enemies rise again as skeletons (up to 6). Be ready for the second tide with area damage and soldiers.
+습격선 포격	Raiders' Broadside
+바닷가 타워가 포격을 받습니다	Towers by the sea come under fire
+바다의 습격선이 바닷가에 가장 가까운 타워 둘을 노려 포를 쏩니다. 맞은 타워는 5초 동안 공격을 멈춥니다. 안쪽 부지에도 화력을 나눠 두세요.	The raiders' ships fire on the two towers nearest the sea. A tower that is hit stops attacking for 5 seconds. Spread your firepower inland too.
+수비대 출격	The Garrison Sallies
+수도 수비대가 성문을 나섭니다	The capital's garrison leaves the gate
+수도의 종이 울리면 수비대 넷이 성문 앞에 나와 길을 막습니다. 그 뒤를 받칠 타워가 있으면 더 오래 버팁니다.	When the capital's bell rings, four guards come out of the gate and block the road. They last longer with towers behind them.
+심연의 어둠	Dark of the Abyss
+영웅 곁의 타워만 멀리 봅니다	Only towers near the hero see far
+어둠이 내려 타워 사거리가 25% 줄어듭니다. 빛을 든 영웅에게서 8m 안에 있는 타워는 줄지 않으니, 영웅을 화력 곁에 두세요.	Darkness falls and tower range drops by 25%. Towers within 8 m of the hero, who carries a light, keep theirs, so keep the hero beside your firepower.

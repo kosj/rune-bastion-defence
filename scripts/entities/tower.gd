@@ -43,6 +43,8 @@ func range_r() -> float:
 	return stats["range"] * LevelMain.I.region.range_k(self)
 
 func sell_value() -> int:
+	if LevelMain.I.wave_idx < 0:
+		return invested  # still planning: changing one's mind costs nothing
 	return int(invested * (0.8 if DB.up("salvage") else 0.6))
 
 ## Is the model of tower level `lvl` (1..4) downloaded? (web: upgrades come in a later chunk)
