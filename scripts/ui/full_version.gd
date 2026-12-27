@@ -57,7 +57,7 @@ static func open(parent: Control, from: String) -> Control:
 			Analytics.event("store_click", {"from": from})
 			OS.shell_open(url))
 		btns.append(go)
-	vb.add_child(UI.action_row(btns))
+	UI.sheet_foot(shade, UI.action_row(btns))
 	return shade
 
 static func _picture(level: int, w: float) -> Control:

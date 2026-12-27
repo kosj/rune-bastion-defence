@@ -1,0 +1,19 @@
+# 상점과 Devlog에 쓸 장면. tools/promo/make_media.sh가 읽습니다.
+# clip <이름> <지역 0-10> <녹화 옵션>    5초, GIF와 영상에 씀(화면 표시 없음)
+# shot <이름> <지역 0-10> <녹화 옵션>    1920x1080 스크린샷(게임 화면 그대로)
+# menu <이름> - <메뉴 옵션>              메뉴 화면 스크린샷
+# 옵션은 scripts/tools/recorder.gd와 test_runner.gd 머리말
+clip boss_troll 4 rec_when=boss:0.42 rec_cam=boss rec_zoom=21 rec_do=come:0,hero:0.6,reinforce:0.3,meteor:2.4
+clip siege 9 rec_when=n:12 rec_wave=10 rec_zoom=23 rec_do=meteor:0.8,come:1.6,hero:2.0
+clip harbor 8 rec_when=phen rec_after=1 rec_wave=6 rec_cam=xy:4:6 rec_zoom=30
+clip lava 5 rec_when=phen rec_after=2 rec_wave=9 rec_zoom=22 rec_do=reinforce:0.5
+clip moonwood 3 rec_when=n:9 rec_wave=8 rec_zoom=21 rec_do=meteor:0.6,come:1.8,hero:2.2 hero=sera
+clip lich 7 rec_when=boss:0.45 rec_cam=boss rec_zoom=21 rec_do=come:0,hero:0.5,reinforce:0.2,meteor:2.6 hero=aldric
+shot 01_capital 9 rec_when=n:12 rec_wave=10 rec_zoom=27 rec_do=meteor:0.1,come:0.2,hero:0.4
+shot 02_troll_lord 4 rec_when=boss:0.42 rec_cam=boss rec_zoom=23 rec_do=come:0,hero:0.2,reinforce:0.1
+shot 03_storm_harbor 8 rec_when=phen rec_after=3 rec_wave=6 rec_cam=xy:4:4 rec_zoom=32
+shot 04_moonwood 3 rec_when=n:9 rec_wave=8 rec_zoom=25 rec_do=meteor:0.1,come:0.2,hero:0.4 hero=sera
+shot 05_build 1 rec_when=n:5 rec_wave=4 rec_zoom=22 rec_do=build:0.1
+shot 06_black_citadel 5 rec_when=phen rec_after=4 rec_wave=9 rec_zoom=26
+menu 07_world_map - open=_open_select stars_csv=3,3,2,3,2,1,0,0,0,0,0 shot_times=6.8
+menu 08_heroes - open=_open_heroes stars_csv=3,3,3,3,3,3,3,3,3,3,0 shot_times=6.8

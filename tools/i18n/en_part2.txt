@@ -451,7 +451,7 @@ Noto Sans CJK, Black Han Sans, Dela Gothic One (SIL Open Font License)	Noto Sans
 심연의 어둠	Dark of the Abyss
 영웅 곁의 타워만 멀리 봅니다	Only towers near the hero see far
 어둠이 내려 타워 사거리가 25% 줄어듭니다. 빛을 든 영웅에게서 8m 안에 있는 타워는 줄지 않으니, 영웅을 화력 곁에 두세요.	Darkness falls and tower range drops by 25%. Towers within 8 m of the hero, who carries a light, keep theirs, so keep the hero beside your firepower.
-정식판에서 이어집니다	The Story Goes On in the Full Game
+정식판에서 이어집니다	The Story Goes On
 지역 %d곳이 더 열립니다: 달빛 숲, 트롤왕의 협곡, 폭풍 항구, 왕도까지	%d more regions: Moonwood, Troll King's Gorge, Storm Harbor and on to the capital
 트롤 군주, 리치 군주, 오우거 왕, 그림자 왕과의 보스전	Boss battles with the Troll Lord, the Lich Lord, the Ogre King and the Shadow King
 새 영웅 %d명: 숲의 사수 렌, 새벽의 성기사 알드릭	%d more heroes: Ren the Forest Archer and Aldric, Dawn Paladin
@@ -460,7 +460,7 @@ Noto Sans CJK, Black Han Sans, Dela Gothic One (SIL Open Font License)	Noto Sans
 체험판 진행은 정식판으로 옮길 수 있습니다. 저장 코드를 복사해 정식판의 설정 → 가져오기에 붙여 넣으세요.	Your demo progress carries over: copy the save code and paste it under Settings → Import in the full game.
 정식판은 이 게임의 itch.io 페이지에서 받을 수 있습니다. 저장 코드를 복사해 정식판의 설정 → 가져오기에 붙여 넣으면 진행이 이어집니다.	The full game is on this game's itch.io page. Copy the save code and paste it under Settings → Import there to keep your progress.
 저장 코드 복사	Copy Save Code
-정식판 보기	Get the Full Game
+정식판 보기	Get Full Game
 %s · 정식판	%s · Full Game
 체험판은 여기까지입니다. 정식판에서 달빛 숲으로 이어집니다	That's the end of the demo. The road goes on to Moonwood in the full game
 정식판에서 만나기	In the Full Game

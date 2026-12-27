@@ -74,6 +74,10 @@ func _ready() -> void:
 		return
 	if args.has("seed"):
 		seed(int(args["seed"]))
+	if Recorder.wanted(args):
+		var rec := Recorder.new()  # rec=<folder>: store footage, see recorder.gd
+		rec.args = args
+		add_child(rec)
 	if mode == "menu":
 		if args.get("progress", "0") == "1":
 			# fake a mid-game save so locked content shows up unlocked

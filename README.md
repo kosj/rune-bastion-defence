@@ -59,21 +59,24 @@ Kingdom Rush · Bloons TD 6 계열(경로형 타워 디펜스 + 영웅 + 스킬 
 - **PWA**: `manifest.webmanifest`와 서비스 워커(`web/sw.js`)로 홈 화면에 설치하고 오프라인으로 실행할 수 있습니다. 데이터 파일은 빌드 ID(`?v=`)로 버전을 매겨 캐시에서 바로 읽고, 새 버전을 배포하면 자동으로 교체됩니다.
 - **자동 배포**: `.github/workflows/deploy-web.yml`이 `main`에 푸시될 때마다 Godot으로 빌드해 `gh-pages`에 올립니다.
 
-## itch.io 배포
-- **올릴 파일**: `build/rune-bastion-itch.zip`(`tools/build_web.sh`가 만듦). CI도 실행마다 같은 파일을 `rune-bastion-itch` 산출물로 남깁니다(Actions 실행 페이지 아래쪽, 30일 보관). 배포된 빌드에서 직접 만들려면 `gh-pages`를 받아 `python3 tools/itch_package.py <gh-pages 폴더> rune-bastion-itch.zip`.
-- **왜 따로 만드나**: itch.io CDN은 내용이 gzip인 파일에 `Content-Encoding: gzip`을 붙여 브라우저가 먼저 풀어 버립니다. 그러면 셸이 다시 풀려던 `*.gz*.bin` 파트가 깨집니다. 그래서 itch용 ZIP에는 엔진과 팩을 압축하지 않은 원래 파일로 넣고(CDN이 .wasm·.pck를 알아서 gzip으로 보냄), 셸의 파일 목록에서 `plain`으로 표시해 그대로 받게 합니다. 청크 순서와 진행 막대는 같습니다.
-- **서비스 워커**: 게임이 다른 페이지의 iframe 안에 있으면(itch.io 등) 셸이 서비스 워커를 등록하지 않습니다. itch.io의 게임 주소는 여러 게임이 함께 쓰는 도메인이라서입니다. 캐시는 브라우저의 HTTP 캐시가 맡고, 파일 주소의 빌드 ID(`?v=`)가 새 버전과 옛 버전이 섞이는 것을 막습니다.
-- **제한**: itch.io는 파일 1000개, 풀었을 때 500MB, 파일 하나 200MB까지 받습니다. `itch_package.py`가 넘으면 멈춥니다(지금 약 20개, 데스크톱·모바일 팩을 합쳐 200MB 안쪽).
-- **확인**: `python3 tools/itch_frame_test.py build/web_itch /tmp/itch`가 다른 출처의 iframe 안에서, CDN처럼 gzip으로 보내는 서버로 게임을 열어 엔진 시작, 청크 4개 도착, 서비스 워커 없음, 오류 없음을 확인합니다(CI에서도 돎).
-- **페이지 설정**: 프로젝트 종류 HTML, 업로드한 ZIP에 "This file will be played in the browser", Embed in page 1280×720, Mobile friendly(방향 Default), Fullscreen button 켬, SharedArrayBuffer 끔(단일 스레드 빌드).
-- **자동 올리기(선택)**: 저장소 설정에 `BUTLER_API_KEY` 비밀 값(itch.io 계정 설정의 API keys)과 `ITCH_TARGET` 변수(예: `이름/rune-bastion:html5`)를 넣으면, CI가 `gh-pages` 배포 뒤 butler로 같은 빌드를 그 채널에 올립니다. 첫 업로드는 페이지를 먼저 만들어야 하고, butler로 처음 올린 채널 파일에도 "played in the browser"를 한 번 표시합니다.
+## itch.io 판매: 체험판(브라우저)과 정식판(윈도우·리눅스)
 
-- 커버 애니메이션(630x500 GIF): 타이틀을 UI 없이 녹화하고(`test_runner` `cover=1`, `cover_cam=`으로 카메라를 멈춤, `cover_shift=`로 영웅 위치) 로고를 얹어 GIF로 만듭니다(`tools/promo/make_cover_gif.py` 머리말의 순서). itch는 마우스를 올릴 때까지 첫 프레임만 보여 주므로, 첫 프레임은 싸움 장면의 한 컷으로 둡니다. 카메라가 돌면 모든 픽셀이 바뀌어 13MB가 넘었고, 멈추니 3MB입니다.
+상점 페이지 글, Devlog, 올리는 순서와 팔기 전에 정할 것은 [`docs/itch/README.md`](docs/itch/README.md)에 있습니다.
+
+- **파일 만들기**: `ITCH_TARGET=계정/rune-bastion tools/build_itch.sh` → `build/itch/`에 체험판 HTML5 ZIP과 윈도우·리눅스 ZIP. GitHub에서는 Actions의 **itch.io release**를 손으로 실행합니다.
+- **체험판 범위**: `scripts/data/edition.gd` 한 곳(지역 3곳, 영웅 2명, 체험판에 넣지 않을 에셋 `full_only`). 내보내기 프리셋은 `python3 tools/edition_presets.py`가 이 파일을 읽어 씁니다. `tools/check_demo.sh`가 체험판에서 없는 에셋을 부르지 않는지, 지역 3곳을 깰 수 있는지 봅니다. 편집기에서는 `-- demo=1`로 체험판이 됩니다.
+- **PC판**: 전체 화면으로 시작합니다(F11·Alt+Enter로 창, `-- window=1`이면 창으로 시작). 저장은 창을 닫을 때도 합니다.
+- **왜 웹 ZIP을 따로 만드나**: itch.io CDN은 내용이 gzip인 파일에 `Content-Encoding: gzip`을 붙여 브라우저가 먼저 풀어 버립니다. 그러면 셸이 다시 풀려던 `*.gz*.bin` 파트가 깨집니다. 그래서 itch용 묶음에는 엔진과 팩을 압축하지 않은 원래 파일로 넣고(CDN이 .wasm·.pck를 알아서 gzip으로 보냄), 셸의 파일 목록에서 `plain`으로 표시해 그대로 받게 합니다. 청크 순서와 진행 막대는 같습니다.
+- **서비스 워커**: 게임이 다른 페이지의 iframe 안에 있으면(itch.io 등) 셸이 서비스 워커를 등록하지 않습니다. itch.io의 게임 주소는 여러 게임이 함께 쓰는 도메인이라서입니다. 캐시는 브라우저의 HTTP 캐시가 맡고, 파일 주소의 빌드 ID(`?v=`)가 새 버전과 옛 버전이 섞이는 것을 막습니다.
+- **제한**: itch.io는 파일 1000개, 풀었을 때 500MB, 파일 하나 200MB까지 받습니다. `itch_package.py`가 넘으면 멈춥니다(체험판은 24개, 163MB).
+- **확인**: `python3 tools/itch_frame_test.py build/demo/web_itch /tmp/itch`가 다른 출처의 iframe 안에서, CDN처럼 gzip으로 보내는 서버로 게임을 열어 엔진 시작, 청크 4개 도착, 서비스 워커 없음, 오류 없음을 확인합니다.
+- **GitHub Pages의 판**: 저장소 변수 `PAGES_EDITION`이 `demo`면 Pages에도 체험판을 올립니다. 없으면 지금처럼 전체 게임입니다.
+- **그림과 영상**: `tools/promo/make_media.sh`가 커버(630x500), GIF, 스크린샷, 짧은 영상을 `docs/itch/media`에 만듭니다. itch는 마우스를 올릴 때까지 커버의 첫 프레임만 보여 주므로 첫 프레임은 싸움 장면입니다. 카메라가 돌면 모든 픽셀이 바뀌어 13MB가 넘었고, 멈추니 3MB 안에 듭니다.
 
 ## 플레이 통계 (Google Analytics 4)
 
 웹판은 익명 플레이 통계를 GA4(측정 ID `G-4BSCR1K1LM`, 스트림 `Rune Bastion Web`)로 보냅니다.
-- 이벤트는 `scripts/autoload/analytics.gd` 한 곳에서만 보냅니다: `game_ready`(첫 로딩 시간·언어·기기), `level_start`·`level_end`(레벨·모드·난이도·영웅, 결과·웨이브·남은 생명·별·시간·평균 FPS), `hero_select`. 페이지가 모든 이벤트에 `platform`(itch·github·crazygames·web)과 `app_version`(빌드 id)을 붙입니다.
+- 이벤트는 `scripts/autoload/analytics.gd` 한 곳에서만 보냅니다: `game_ready`(첫 로딩 시간·언어·기기), `level_start`·`level_end`(레벨·모드·난이도·영웅, 결과·웨이브·남은 생명·별·시간·평균 FPS), `hero_select`, 체험판의 `full_version`(정식판 안내를 연 곳 `from`)·`store_click`(정식판 보기를 누름). 페이지가 모든 이벤트에 `platform`(itch·github·crazygames·web)과 `app_version`(빌드 id)을 붙입니다.
 - 구글 태그는 게임이 켤 때만 불러오고(`web/shell.html`의 `rbStats`), 로컬 테스트 서버(localhost·127.0.0.1)에서는 아예 불러오지 않습니다. 그래서 `browser_test.py`·`itch_frame_test.py`·CI는 아무것도 보내지 않습니다. 자동 플레이(`Game.testing`)도 보내지 않습니다.
 - 플레이어는 브라우저 저장소의 무작위 id(`rb_cid`)입니다. 포털 iframe에서는 제3자 쿠키가 막힐 수 있어 이 id를 `client_id`로 넘깁니다. 광고 신호(Google signals, 광고 개인화)는 끕니다.
 - 설정의 "익명 플레이 통계 보내기"로 끌 수 있습니다(`Game.share_stats`, 웹에서만 보임).
@@ -143,7 +146,7 @@ Kingdom Rush · Bloons TD 6 계열(경로형 타워 디펜스 + 영웅 + 스킬 
 ```
 - `build/web`: 일반 Godot 웹 빌드와 `index_mobile.pck`, 그리고 각각의 청크(`index[_mobile]_<청크>.pck`)입니다.
 - `build/web_hosted`: wasm과 pck를 gzip으로 압축해 15MB 단위로 나눈 버전입니다. Brotli로 5% 넘게 줄어드는 파일(엔진)에는 Brotli 파트도 넣습니다. 브라우저가 DecompressionStream으로 압축을 풉니다.
-- `build/web_itch`, `build/rune-bastion-itch.zip`: itch.io에 올리는 버전입니다(위 "itch.io 배포").
+- `build/web_itch`: 압축하지 않은 파일로 된 itch.io용 묶음입니다. `build/demo`는 체험판, `build/desktop`은 윈도우·리눅스판, `build/itch`는 itch.io에 올릴 ZIP입니다(위 "itch.io 판매").
 - 밸런스 곡선: 웨이브의 세기는 Kingdom Rush 계열의 지수 추세 x 톱니 곡선을 따르고, 현상금은 체력의 0.75제곱에 비례합니다. 곡선 맞추기(`tools/balance/shape_waves.py`), AI 플레이 시뮬레이션(`tools/balance/sim.py`, 한 판에 몇 초), 보정(`tools/balance/calibrate.py`)의 순서와 결과는 `docs/BALANCE.md`에 있습니다. CI는 `tools/check_balance.sh`로 웨이브가 곡선을 따르는지 봅니다.
 - 밸런스 테스트: `tools/balance.sh smart 0`(AI가 각 지역을 플레이). `skill=casual`을 붙이면 처음 하는 사람처럼 플레이합니다(느린 판단, 절반은 무작위 타워, 무작위 부지와 전문화, 특수 능력 안 삼, 주문 드물게, 영웅 조작 안 함). 난이도 인자는 0 일반, 1 영웅, 2 쉬움입니다. 화면 테스트: `tools/browser_test.py`.
 - 플레이 기록 분석: 테스터 모드(주소 끝에 `?dev`)의 설정 → ‘플레이 기록 보내기’에서 받은 코드를 `python3 tools/playlog_decode.py <코드>`로 풀면 판마다 도달 웨이브, 웨이브별로 잃은 생명, 새어 나간 적, 지은 타워가 나옵니다.

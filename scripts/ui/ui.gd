@@ -1012,6 +1012,7 @@ static func sheet(parent: Control, title_text: String, opts := {}) -> Control:
 	if on_close.is_valid():
 		shade.set_meta("close", on_close)  # Esc / Back closes the top sheet (UI.close_top)
 	shade.set_meta("body", body)
+	shade.set_meta("column", col)
 	shade.set_meta("sheet", p)
 	shade.set_meta("panel", p)
 	shade.set_meta("ribbon", rib)
@@ -1042,6 +1043,16 @@ static func sheet(parent: Control, title_text: String, opts := {}) -> Control:
 ## Body width of a sheet built by `sheet()` (for wrapping text and sizing rows).
 static func sheet_w(shade: Control) -> float:
 	return float(shade.get_meta("width", 480.0))
+
+## Puts `row` under the scrolling body, always in view (a short screen scrolls only the body).
+## Call it right after building the body, before the sheet is placed.
+static func sheet_foot(shade: Control, row: Control) -> void:
+	var m := MarginContainer.new()
+	for side in ["left", "right"]:
+		m.add_theme_constant_override("margin_" + side, BODY_INSET)
+	m.add_theme_constant_override("margin_bottom", 8)
+	m.add_child(row)
+	(shade.get_meta("column") as Control).add_child(m)
 
 ## Closes a sheet with a short exit (the reverse of its entrance), then frees it.
 static func dismiss(shade: Control, after := Callable()) -> void:

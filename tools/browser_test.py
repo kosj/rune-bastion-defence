@@ -150,7 +150,7 @@ async def main():
         if MOBILE:
             # phones use the compact 960x540 canvas (expanded to the screen aspect): map canvas -> CSS px
             k = H / 540.0
-            await pg.touchscreen.tap(248 * k, (335 if DEMO else 377) * k)          # 게임 시작
+            await pg.touchscreen.tap(248 * k, (312 if DEMO else 377) * k)          # 게임 시작
             await pg.wait_for_timeout(2500)
             await pg.screenshot(path=out + "_select.png")
             await pg.touchscreen.tap(351 * k, 350 * k)          # flag 1 on the world map

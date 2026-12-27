@@ -5,7 +5,7 @@ Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스�
 ## 자주 쓰는 명령
 - 임포트(새 파일·새 `class_name` 뒤 필수): `godot --headless --path . --import`
 - 웹 빌드 전체: `./tools/build_web.sh`. 빠른 확인은 `godot --headless --path . --export-release "Web" build/web/index.html` → `python3 tools/split_pck.py build/web/index.pck --fast`(`--fast`는 텍스처 재압축을 건너뜀. 예산 검사는 재압축한 크기 기준이라 넘칠 수 있음) → `python3 tools/package_web.py build/web build/web_hosted --build-id t1`
-- itch.io ZIP: `python3 tools/itch_package.py build/web_hosted build/rune-bastion-itch.zip --dir build/web_itch` → `python3 tools/itch_frame_test.py build/web_itch /tmp/itch`(다른 출처 iframe + CDN gzip으로 시험). 설명은 README "itch.io 배포"
+- itch.io 파일(체험판 HTML5 + 윈도우 + 리눅스): `ITCH_TARGET=계정/게임 tools/build_itch.sh` → `build/itch/`. 체험판만: `EDITION=demo tools/build_web.sh` → `python3 tools/itch_frame_test.py build/demo/web_itch /tmp/itch`(다른 출처 iframe + CDN gzip으로 시험). 브라우저 시험은 `build/demo/web_hosted`에 `--demo`를 붙임. 상점 글과 순서는 `docs/itch/README.md`
 - 브라우저 타임라인: `python3 tools/browser_test.py build/web_hosted /tmp/x 1280 720 --play --throttle=20 --nosw` (`--early`, `--revisit`. 크롬이 다른 곳에 있으면 `CHROME=<경로>`)
 - 검사(모두 CI에서도 돎):
   - `python3 tools/i18n_build.py --check`: 모든 한국어 문자열에 영어가 있는지
@@ -17,6 +17,7 @@ Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스�
   - 셀프 테스트: `test_runner.tscn -- selftest=1`
   - AI 플레이: `LEVELS="0 4 8" tools/balance.sh smart 0`
   - 밸런스 곡선: `tools/check_balance.sh`(웨이브가 `docs/BALANCE.md`의 곡선을 따르는지)
+  - 체험판: `tools/check_demo.sh`(정식판 에셋을 부르지 않는지, 지역 3곳을 깰 수 있는지)
   - 엔진 클래스: `python3 tools/engine/check_classes.py <godot 4.7.2 소스>`
   - 브라우저 스모크: `python3 tools/browser_test.py build/web_hosted /tmp/s 1280 720 --play --nosw --smoke`
 - 전투 중 셰이더 컴파일 수: `DISPLAY=:77 tools/perf/shader_compiles.sh 2 1`(0이어야 함. 원인 찾기는 `GLSHIM_DUMP=<폴더>`)
@@ -29,6 +30,7 @@ Godot 4.7.2 (Compatibility 렌더러) 3D 타워 디펜스입니다. 웹(데스�
 
 ## 지켜야 할 규칙
 - **지역을 바꿀 때**는 `docs/LEVELS.md`를 봅니다: 지형 `scripts/data/land_data.gd`, 부지와 룬 `DB.LEVELS[..]["plots"]`, 현상 `DB.PHENOMENA` + `scripts/level/phenomena.gd`. 고친 뒤 `tools/check_land.sh`와 `sim.py`(casual)를 돌립니다.
+- **체험판 범위**는 `scripts/data/edition.gd` 한 곳에서 정합니다. 새 영웅·보스처럼 정식판에만 있는 에셋은 그 파일의 `full_only`에 넣고 `python3 tools/edition_presets.py`로 프리셋을 다시 씁니다(`export_presets.cfg`의 체험판·PC 프리셋은 손으로 고치지 않음).
 - **정적 모델 GLB를 바꾸면** `tools/pipeline/make_lods.sh`로 LOD를 다시 만들고 임포트합니다(`assets/lods`, `mobile/lods`. 해시가 다르면 경고를 내고 무시함).
 - **다운로드 청크**: 에셋이 어느 청크에 들어가는지는 `scripts/data/pack_chunks.gd` 한 곳에서 정합니다. 청크 에셋은 `Content.ensure` / `Content.level_needs` / `Tower.model_ready`로 확인한 뒤에만 불러옵니다. core(타이틀에 필요한 것)는 작게 유지합니다. `budget_mb`를 넘으면 빌드가 멈춥니다.
 - **에셋 로더에서 '없음'을 캐시하지 않습니다**. 청크가 나중에 도착합니다.
