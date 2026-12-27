@@ -90,6 +90,7 @@ func build(cam: Camera3D) -> void:
 	_build_banner()
 	_build_boss_bar()
 	_build_vignette()
+	_build_phenomenon()
 	_apply_layout()
 	Game.layout_changed.connect(_apply_layout)
 
@@ -651,7 +652,7 @@ func refresh_language() -> void:
 	set_wave(_wave_shown[0], _wave_shown[1])
 
 ## Small slide-in notification (achievements, tips): joins the notice column, fades out.
-func toast(title: String, sub: String, icon: String) -> void:
+func toast(title: String, sub: String, icon: String, hold := 0.0) -> void:
 	var p := UI.framed("card", 8)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hb := HBoxContainer.new()
@@ -670,7 +671,7 @@ func toast(title: String, sub: String, icon: String) -> void:
 	var tw := p.create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.tween_property(p, "modulate:a", 1.0, 0.25)
-	tw.tween_interval(3.2 if sl.text.find("\n") < 0 else 5.0)
+	tw.tween_interval(maxf(hold, 3.2 if sl.text.find("\n") < 0 else 5.0))
 	tw.tween_property(p, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(p.queue_free)
 
@@ -713,6 +714,8 @@ func _place_info() -> void:
 ## when it is up and in the way.
 func _column_top() -> float:
 	var y := 66.0 if Game.tall else 90.0
+	if Game.tall and phen and phen.visible:
+		y = phen.position.y + phen.size.y + 6.0
 	if boss_panel and boss_panel.visible:
 		var br := boss_panel.get_rect()
 		var vs := Game.safe_size()
@@ -751,7 +754,7 @@ func _layout_notes(k: float) -> void:
 ## the hero and spell dock and the selection card.
 func _panel_rects() -> Array:
 	var out: Array = []
-	for c in [top_panel, top_right, info]:
+	for c in [top_panel, top_right, info, phen]:
 		if is_instance_valid(c) and (c as Control).is_visible_in_tree() and (c as Control).modulate.a > 0.05:
 			out.append((c as Control).get_global_rect().grow(6.0))
 	if is_instance_valid(dock) and dock.is_visible_in_tree():
@@ -766,10 +769,91 @@ func _panel_rects() -> Array:
 
 func _keepout_rects() -> Array:
 	var out: Array = []
-	for c in [info, boss_panel, hint] + _notes:
+	for c in [info, boss_panel, hint, phen] + _notes:
 		if is_instance_valid(c) and (c as Control).visible and (c as Control).modulate.a > 0.05:
 			out.append((c as Control).get_global_rect().grow(6.0))
 	return out
+
+# ---------------------------------------------------------------- the region's phenomenon
+## A small card under the top bar: icon, name, when it comes and, while it lasts, how long still.
+signal phenomenon_pressed
+
+var phen: PanelContainer
+var phen_icon: TextureRect
+var phen_name: Label
+var phen_sub: Label
+var phen_bar: ProgressBar
+var _phen_state := ""
+
+func _build_phenomenon() -> void:
+	phen = UI.framed("slim", 2)
+	phen.mouse_filter = Control.MOUSE_FILTER_STOP
+	phen.visible = false
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phen_icon = UI.icon(null, 38)
+	phen_icon.pivot_offset = Vector2(19, 19)
+	hb.add_child(phen_icon)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", -3)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	phen_name = UI.label("", 17, UI.TEXT, 5, "ui_black")
+	phen_sub = UI.label("", 14, UI.MUTED, 4)
+	phen_bar = UI.bar("gold", 96.0, 8.0)
+	phen_bar.max_value = 1.0
+	phen_bar.visible = false
+	for c in [phen_name, phen_sub, phen_bar]:
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(c)
+	hb.add_child(vb)
+	var pad := Control.new()
+	pad.custom_minimum_size.x = 6
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(pad)
+	phen.add_child(hb)
+	phen.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			phen.accept_event()
+			phenomenon_pressed.emit())
+	root.add_child(phen)
+
+## phase as in Phenomena; `k` = share of the active time left.
+func set_phenomenon(d: Dictionary, phase: String, ahead: int, secs: float, k: float) -> void:
+	var vis := not d.is_empty() and ahead >= 0
+	if phen.visible != vis:
+		phen.visible = vis
+		_place_phenomenon()
+	if not vis:
+		return
+	if phen_icon.texture == null:
+		phen_icon.texture = Assets.tex(d["icon"])
+		phen_name.text = d["name"]
+	var txt := ""
+	match phase:
+		"warn": txt = tr("%d초 뒤") % ceili(secs)
+		"on": txt = ""
+		_: txt = tr("%d웨이브 뒤") % ahead
+	if phen_sub.text != txt:
+		phen_sub.text = txt
+	phen_sub.visible = phase != "on"
+	phen_bar.visible = phase == "on"
+	phen_bar.value = k
+	if phase != _phen_state:
+		_phen_state = phase
+		phen_name.add_theme_color_override("font_color", d["color"] if phase != "" else UI.TEXT)
+		phen_sub.add_theme_color_override("font_color", UI.GOLD if phase == "warn" else UI.MUTED)
+		phen.reset_size()
+	var beat := 1.0 + (0.12 * absf(sin(Time.get_ticks_msec() * 0.006)) if phase == "warn" else 0.0)
+	phen_icon.scale = Vector2(beat, beat)
+
+func _place_phenomenon() -> void:
+	phen.position = Vector2(8, 62) if Game.tall else Vector2(14, 84)
+	phen.reset_size()
+	if Game.tall:
+		# upright, the boss bar spans the screen: it goes under this card
+		boss_panel.offset_top = phen.position.y + phen.size.y + 6.0 if phen.visible else 70.0
 
 func set_speed(fast: bool) -> void:
 	speed_b.icon = Assets.tex("speed2" if fast else "speed1")
@@ -867,6 +951,7 @@ func _apply_layout() -> void:
 	target_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	target_hint.add_theme_font_size_override("font_size", 21 if t else 26)
 	set_wave(_wave_shown[0], _wave_shown[1])
+	_place_phenomenon()
 
 # ---------------------------------------------------------------- wave call buttons
 

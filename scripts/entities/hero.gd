@@ -99,6 +99,14 @@ func _anchor() -> Vector3:
 func move_to(p: Vector3) -> void:
 	if not alive:
 		return
+	# a tap on water or a cliff sends the hero to the nearest footing
+	var t := LevelMain.I.terrain
+	if t.impassable(p.x, p.z):
+		var f := t.footing(Vector2(p.x, p.z), 8)
+		if f == Vector2.INF:
+			Audio.play("error", -6.0)
+			return
+		p = Vector3(f.x, t.walk_height(f.x, f.y), f.y)
 	_release()
 	rally = p
 	slot = Vector3.ZERO

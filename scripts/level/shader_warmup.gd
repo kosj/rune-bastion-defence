@@ -299,6 +299,11 @@ static func _effects(L: LevelMain, spots: Array, dummy: Enemy) -> void:
 		func(): fx.soul(p),
 		func(): fx.coin_burst(p),
 		func(): fx.fire_patch(p, 1.5, 0.0),
+		func(): fx.spray(p, 2.0, Color.WHITE),
+		func(): fx.spray(p, 2.0, Color(1, 0.5, 0.2), true),
+		func(): fx.trail(L.fx, Color(1.0, 0.5, 0.15), 0.6, true),
+		func(): fx.ground_ring(L.hero if L.hero else L.world, 0.8, Color(1, 0.8, 0.5, 0.5)),
+		func(): Phenomena.weather(fx, L.region.id, true),
 		# a bird of the level's flock (AmbientLife): its wing-beat shader is compiled here, not when
 		# the first flock flies over in battle
 		func(): fx.add_child(AmbientLife.probe(L.ambient_kind(), p + Vector3(0, 2, 0))),

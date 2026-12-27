@@ -302,9 +302,8 @@ func telegraph(pos: Vector3, r: float, t: float, c: Color) -> void:
 		ring.queue_free()
 		disc.queue_free())
 
-## Persistent bonfire: looping flames + smoke and a flickering warm light.
 ## Foot of a waterfall: a low cloud of spray (or heat and sparks where lava falls).
-func spray(pos: Vector3, width: float, c: Color, hot := false) -> void:
+func spray(pos: Vector3, width: float, c: Color, hot := false) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.fixed_fps = 24
 	p.amount = maxi(5, int((7 if hq else 4) * width * 0.6))
@@ -327,7 +326,9 @@ func spray(pos: Vector3, width: float, c: Color, hot := false) -> void:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p)
 	p.global_position = pos + Vector3(0, 0.3, 0.3)
+	return p
 
+## Persistent bonfire: looping flames + smoke and a flickering warm light.
 func campfire(pos: Vector3) -> void:
 	var fire := CPUParticles3D.new()
 	fire.fixed_fps = 30
@@ -731,6 +732,67 @@ func ambient(kind: String) -> CPUParticles3D:
 	size_floor = fl
 	p.scale_amount_min *= k
 	p.scale_amount_max *= k
+	add_child(p)
+	p.emitting = true
+	return p
+
+## Particles of a region's phenomenon over the whole field (Phenomena.weather), until emitting is
+## switched off. `full` starts it as if it had been running (warm-up).
+func weather(kind: String, full := false) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.fixed_fps = 30
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.anim_speed_min = 1.0
+	p.anim_speed_max = 1.0
+	match kind:
+		"gale":
+			p.amount = 260 if hq else 110
+			p.lifetime = 2.4
+			p.mesh = _pmesh("fx_snow", false)
+			p.emission_box_extents = Vector3(34, 1.5, 22)
+			p.position = Vector3(-10, 10, -2)
+			p.direction = Vector3(1, -0.45, 0.25)
+			p.spread = 6.0
+			p.initial_velocity_min = 9.0
+			p.initial_velocity_max = 13.0
+			p.gravity = Vector3(3.0, -1.0, 0.4)
+			p.scale_amount_min = 0.16
+			p.scale_amount_max = 0.34
+			p.color_ramp = _grad("w_gale", [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+		"haze", "mist":
+			var snow := kind == "haze"
+			p.amount = 16 if hq else 8
+			p.lifetime = 5.0
+			p.mesh = _pmesh("fx_smoke_flip", false, true)
+			p.emission_box_extents = Vector3(30, 0.6, 15)
+			p.position = Vector3(-6 if snow else 0, 1.6, 0)
+			p.direction = Vector3(1, 0, 0.1)
+			p.spread = 12.0
+			p.initial_velocity_min = 4.0 if snow else 0.6
+			p.initial_velocity_max = 6.5 if snow else 1.4
+			p.gravity = Vector3.ZERO
+			p.scale_amount_min = 5.0
+			p.scale_amount_max = 8.5
+			var a := 0.26 if snow else 0.2
+			p.color_ramp = _grad("w_" + kind, [Color(0.95, 0.98, 1, 0), Color(0.95, 0.98, 1, a), Color(0.95, 0.98, 1, a), Color(0.95, 0.98, 1, 0)])
+		"wisps", "gloom", "moonlight", "embers":
+			var c: Color = {"wisps": Color(0.5, 1.0, 0.7), "gloom": Color(0.62, 0.35, 1.0), "moonlight": Color(0.72, 0.85, 1.0), "embers": Color(1.0, 0.5, 0.15)}[kind]
+			p.amount = 60 if hq else 28
+			p.lifetime = 3.4
+			p.mesh = _pmesh("fx_glow")
+			p.emission_box_extents = Vector3(32, 0.4, 18)
+			p.position.y = 0.4
+			p.direction = Vector3.UP
+			p.spread = 25.0
+			p.initial_velocity_min = 0.5
+			p.initial_velocity_max = 1.6
+			p.gravity = Vector3(0.1, 0.35, 0)
+			p.scale_amount_min = 0.2
+			p.scale_amount_max = 0.46
+			p.color_ramp = _grad("w_" + kind, [Color(c.r, c.g, c.b, 0), Color(c.r, c.g, c.b, 0.9), Color(c.r, c.g, c.b, 0.6), Color(c.r, c.g, c.b, 0)])
+	p.preprocess = p.lifetime if full else 0.0
 	add_child(p)
 	p.emitting = true
 	return p

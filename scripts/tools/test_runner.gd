@@ -264,6 +264,15 @@ func _process(delta: float) -> void:
 		if int(t / 20.0) != int((t - delta) / 20.0):
 			print("FACING_SUMMARY t=%d" % int(t))
 			_facing_summary()
+	if args.has("phen") and LevelMain.I and LevelMain.I.region and t >= 1.5 and not has_meta("phen_done"):
+		# phen=<s>: call the third wave now; its phenomenon starts s seconds later
+		set_meta("phen_done", true)
+		LevelMain.I.wave_idx = Phenomena.EVERY - 2
+		LevelMain.I._call_wave()
+		LevelMain.I.region.t = float(args["phen"])
+	if args.has("landcheck") and LevelMain.I and LevelMain.I.hero and t >= 1.0 and not has_meta("lc_done"):
+		set_meta("lc_done", true)
+		_land_check()
 	if args.has("herocheck") and LevelMain.I and LevelMain.I.hero and t >= 1.0 and not has_meta("hc_done"):
 		set_meta("hc_done", true)
 		_hero_check()
@@ -1886,6 +1895,90 @@ func _fx_probe() -> void:
 	print("FXPROBE TOTAL extra %.0f ms" % total)
 	get_tree().quit()
 
+
+# ---------------------------------------------------------------- landcheck (landforms and play agree)
+
+## landcheck=1: build plots stand on flat dry ground beside a road, set pieces keep off plots and
+## roads, the roads are walkable, and the hero's way between any two places goes round water and cliffs.
+func _land_check() -> void:
+	var L: LevelMain = LevelMain.I
+	var T := L.terrain
+	var bad: Array = []
+	for i in L.plots.size():
+		var p: Vector2 = L.plots[i]
+		var lo := 1e9
+		var hi := -1e9
+		for a in 12:
+			for r in [0.0, 0.8, 1.6]:
+				var h := T.height_at(p.x + cos(a * TAU / 12.0) * r, p.y + sin(a * TAU / 12.0) * r)
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+		if hi - lo > 0.3 or hi > 0.6:
+			bad.append("plot %d %s not flat (%.2f..%.2f)" % [i, p, lo, hi])
+		if T.shore_dist(p.x, p.y) < 1.7:
+			bad.append("plot %d %s %.1f m from water" % [i, p, T.shore_dist(p.x, p.y)])
+		var pd := T.path_dist(p.x, p.y)
+		if pd < 2.7 or pd > 6.0:
+			bad.append("plot %d %s %.1f m from the road" % [i, p, pd])
+		if L.plot_runes[i] != "" and not DB.RUNES.has(L.plot_runes[i]):
+			bad.append("plot %d unknown rune %s" % [i, L.plot_runes[i]])
+		for j in i:
+			if p.distance_to(L.plots[j]) < 3.4:
+				bad.append("plots %d and %d only %.1f m apart" % [j, i, p.distance_to(L.plots[j])])
+	if T.land:
+		for pr: Array in T.land.d.get("props", []):
+			var at := Vector2(pr[1], pr[2])
+			var need := 1.0 if not pr[0] in ["house", "fountain", "fortress"] else 2.4
+			for i in L.plots.size():
+				if at.distance_to(L.plots[i]) < need + 1.4:
+					bad.append("%s at %s on plot %d" % [pr[0], at, i])
+			if T.path_dist(at.x, at.y) < need + 1.5:
+				bad.append("%s at %s on the road" % [pr[0], at])
+	for lp: LanePath in L.paths:
+		var d := 1.0
+		while d < lp.length - 1.0:
+			var q := lp.sample(d)
+			if T.impassable(q.x, q.y):
+				bad.append("road blocked at %s" % q)
+			elif absf(T.walk_height(q.x, q.y) - T.walk_height(lp.sample(d + 0.5).x, lp.sample(d + 0.5).y)) > 0.45:
+				bad.append("step in the road at %s" % q)
+			d += 0.5
+	# ways between places all over the map
+	var b: Rect2 = L.cam_rig.bounds
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var spots: Array = [Vector2(L.hero.spawn_point.x, L.hero.spawn_point.z)]
+	while spots.size() < 26:
+		var q := Vector2(rng.randf_range(b.position.x, b.end.x), rng.randf_range(b.position.y, b.end.y))
+		if not T.impassable(q.x, q.y):
+			spots.append(q)
+	var ways := 0
+	var bent := 0
+	var lost := 0
+	for i in spots.size():
+		for j in range(i + 1, spots.size()):
+			var way := T.route(spots[i], spots[j])
+			ways += 1
+			bent += int(way.size() > 1)
+			if way[way.size() - 1].distance_to(spots[j]) > 2.0:
+				lost += 1
+				continue
+			var at: Vector2 = spots[i]
+			var wet := 0
+			for w in way:
+				var n := ceili(at.distance_to(w) / 0.25)
+				for k in n:
+					var q2 := at.lerp(w, float(k) / n)
+					wet += int(T.impassable(q2.x, q2.y))
+				at = w
+			if wet > 6:
+				bad.append("way %s -> %s through water or a cliff (%d steps)" % [spots[i], spots[j], wet])
+	if lost > ways / 10:
+		bad.append("%d of %d ways do not arrive" % [lost, ways])
+	print("LANDCHECK level %d %s: plots %d, ways %d (%d bent, %d closed off) %s" % [L.level_idx, L.def["id"], L.plots.size(), ways, bent, lost, "ok" if bad.is_empty() else "BAD"])
+	for m in bad:
+		print("LANDCHECK   ", m)
+	get_tree().quit(0 if bad.is_empty() else 1)
 
 # ---------------------------------------------------------------- herocheck (spawn spot is clear)
 

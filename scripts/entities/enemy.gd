@@ -284,9 +284,10 @@ func _process(delta: float) -> void:
 	else:
 		engaged = false
 		_attacking = 0.0
-		dist += speed * slow_mult * haste_mult * delta
+		var pace := speed * slow_mult * haste_mult * LevelMain.I.region.speed_k(self)
+		dist += pace * delta
 		if model.current != "run":
-			model.play("run", clampf(speed * slow_mult * haste_mult * _anim_base, 0.4, 2.6))
+			model.play("run", clampf(pace * _anim_base, 0.4, 2.6))
 		if dist >= path.length:
 			_reach_exit()
 			return

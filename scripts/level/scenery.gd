@@ -59,6 +59,7 @@ static func _prop(L: LevelMain, p: Array, rng: RandomNumberGenerator) -> void:
 			n.add_child(c)
 		"ship":
 			n = ship(rng)
+			n.add_to_group("raid_ship")
 			y = _water_y(t, x, z) - 0.28
 			var tw := n.create_tween().set_loops()
 			tw.tween_property(n, "position:y", y + 0.14, 1.9).set_trans(Tween.TRANS_SINE)

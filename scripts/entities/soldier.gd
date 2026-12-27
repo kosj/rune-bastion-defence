@@ -187,7 +187,28 @@ func _go_home(delta: float) -> void:
 		if hp < max_hp:
 			hp = minf(max_hp, hp + regen * delta)
 
-func _move_towards(dest: Vector3, delta: float) -> void:
+var _way: PackedVector2Array = []
+var _way_to := Vector2.INF
+var _way_t := 0.0
+
+## Next corner on the way to dest, round water and cliffs. The way is looked up again when the
+## destination has moved, and twice a second while there are corners left.
+func _way_point(dest: Vector3, delta: float) -> Vector3:
+	var me := Vector2(global_position.x, global_position.z)
+	var d := Vector2(dest.x, dest.z)
+	_way_t -= delta
+	if _way.is_empty() or _way_to.distance_squared_to(d) > 0.36 or (_way_t <= 0.0 and _way.size() > 1):
+		_way = LevelMain.I.terrain.route(me, d)
+		_way_to = d
+		_way_t = 0.5
+	while _way.size() > 1 and _way[0].distance_squared_to(me) < 0.09:
+		_way.remove_at(0)
+	if _way.size() == 1 and _way[0].distance_squared_to(d) < 1.0:
+		return dest
+	return Vector3(_way[0].x, 0.0, _way[0].y)
+
+func _move_towards(goal: Vector3, delta: float) -> void:
+	var dest := _way_point(goal, delta)
 	var to := dest - global_position
 	to.y = 0
 	var dl := to.length()

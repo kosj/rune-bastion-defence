@@ -84,6 +84,7 @@ func setup(p_paths: Array, p_plots: Array, p_theme: String, p_bounds: Rect2, p_k
 	_build_mesh()
 	if land:
 		_build_waters()
+		_build_walk()
 
 static func _axis(segs: Array) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
@@ -265,6 +266,74 @@ func impassable(x: float, z: float) -> bool:
 	if land == null:
 		return false
 	return (shore_dist(x, z) < 0.5 and road_dist(x, z) > 1.9) or height_at(x, z) > 1.3
+
+## Footing for the hero and the soldiers on a 1 m grid, so they go round water and cliffs.
+var _walk: AStarGrid2D
+
+func _build_walk() -> void:
+	if land == null:
+		return
+	_walk = AStarGrid2D.new()
+	var b := bounds.grow(3.0)
+	_walk.region = Rect2i(floori(b.position.x), floori(b.position.y), ceili(b.size.x), ceili(b.size.y))
+	_walk.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_walk.update()
+	for z in range(_walk.region.position.y, _walk.region.end.y):
+		for x in range(_walk.region.position.x, _walk.region.end.x):
+			if impassable(x, z):
+				_walk.set_point_solid(Vector2i(x, z))
+
+func clear_line(a: Vector2, b: Vector2) -> bool:
+	if land == null:
+		return true
+	var n := ceili(a.distance_to(b) / 0.5)
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / n)
+		if impassable(p.x, p.y):
+			return false
+	return true
+
+## The free grid point nearest to p, within r metres; Vector2.INF if there is none.
+func footing(p: Vector2, r := 5) -> Vector2:
+	var c := Vector2i(p.round())
+	var best := Vector2.INF
+	var bd := INF
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var q := c + Vector2i(dx, dz)
+			if not _walk.is_in_boundsv(q) or _walk.is_point_solid(q):
+				continue
+			var dd := Vector2(q).distance_squared_to(p)
+			if dd < bd:
+				bd = dd
+				best = Vector2(q)
+	return best
+
+## Corner points of the way from a to b (without a). Straight when nothing is in between.
+func route(a: Vector2, b: Vector2) -> PackedVector2Array:
+	if _walk == null or clear_line(a, b):
+		return PackedVector2Array([b])
+	var from := footing(a)
+	var to := footing(b)
+	if from == Vector2.INF or to == Vector2.INF:
+		return PackedVector2Array([b])
+	var pts: PackedVector2Array = []
+	for id in _walk.get_id_path(Vector2i(from), Vector2i(to), true):
+		pts.append(Vector2(id))
+	if clear_line(to, b):
+		pts.append(b)
+	# pull the string tight: keep only the corners that are needed
+	var out: PackedVector2Array = []
+	var at := a
+	var i := 0
+	while i < pts.size():
+		var j := pts.size() - 1
+		while j > i and not clear_line(at, pts[j]):
+			j -= 1
+		out.append(pts[j])
+		at = pts[j]
+		i = j + 1
+	return out if not out.is_empty() else PackedVector2Array([b])
 
 func slope_at(x: float, z: float) -> float:
 	return Vector2(height_at(x + 0.4, z) - height_at(x - 0.4, z), height_at(x, z + 0.4) - height_at(x, z - 0.4)).length() / 0.8

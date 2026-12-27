@@ -37,6 +37,8 @@ var enemy_armor_add := 0.0    # daily challenge "armored"
 var banned_towers: Array = []  # daily challenge "no_barracks" / "no_mage"
 var _daily_reward := 0
 var hp_mult := 1.0
+var region: Phenomena          # the region's phenomenon, every third wave
+var bridges: Array = []
 var ambient_life: AmbientLife
 var _vignette_houses: Array[Transform3D] = []
 var range_ring: MeshInstance3D
@@ -153,6 +155,9 @@ func _ready() -> void:
 	if land and land.d.has("road"):
 		terrain.road_tex = "terrain_%s" % land.d["road"]
 	terrain.setup(paths, plots, def["theme"], bounds, keep, land)
+	region = Phenomena.new()
+	add_child(region)
+	region.setup(self)
 	_place_landmarks()
 	_place_plots()
 	_theme_decor(def["theme"])
@@ -184,6 +189,10 @@ func _ready() -> void:
 	hud.skill2_pressed.connect(func(): if hero: hero.cast_skill2())
 	hud.spell_pressed.connect(_spell_pressed)
 	hud.wave_called.connect(_call_wave)
+	hud.phenomenon_pressed.connect(func():
+		_deselect()
+		hud.show_info(region.d["name"], region.d["desc"])
+		Audio.play("click", -6.0, 0.05))
 	hud.radial.chosen.connect(_on_radial_chosen)
 	hud.radial.previewed.connect(_on_radial_preview)
 	var wp := []
@@ -454,6 +463,7 @@ func _place_bridges() -> void:
 					var br := Assets.instance("bridge")
 					world.add_child(br)
 					br.position = Vector3(c.x, 0.0, c.y)
+					bridges.append(br.position)
 					br.rotation.y = atan2(tg.x, tg.y) - PI * 0.5
 					br.scale = Vector3(clampf(span / n / 8.0, 0.9, 1.25), 1.15, 1.25)
 					_theme_overlay(br)
@@ -1084,9 +1094,7 @@ func ambient_kind() -> String:
 
 func _make_range_ring() -> void:
 	range_ring = MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(2, 2)
-	range_ring.mesh = pm
+	range_ring.mesh = _ring_mesh(Vector3.ZERO, 0.0)
 	var m := ShaderMaterial.new()
 	var s := Shader.new()
 	s.code = """
@@ -1108,10 +1116,48 @@ void fragment() {
 	range_ring.visible = false
 	add_child(range_ring)
 
+var _ring_key := Vector3.INF
+var _ring_flat: Mesh
+
+## Disc of radius 1 around p that lies on the ground out to r metres (r = 0: flat).
+func _ring_mesh(p: Vector3, r: float) -> ArrayMesh:
+	var rings := [0.0, 0.3, 0.55, 0.75, 0.9, 0.95, 1.0]
+	var segs := 72 if r > 0.0 else 24
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var y0 := terrain.walk_height(p.x, p.z)
+	for k: float in rings:
+		for i in segs + 1:
+			var a := TAU * i / segs
+			var o := Vector2(cos(a), sin(a)) * k
+			var y := terrain.walk_height(p.x + o.x * r, p.z + o.y * r) - y0 if r > 0.0 else 0.0
+			v.append(Vector3(o.x, y, o.y))
+			uv.append(o * 0.5 + Vector2(0.5, 0.5))
+	for j in rings.size() - 1:
+		for i in segs:
+			var q := j * (segs + 1) + i
+			idx.append_array([q, q + 1, q + segs + 1, q + 1, q + segs + 2, q + segs + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
 func _show_range(p: Vector3, r: float, c := Color(1.0, 0.85, 0.35)) -> void:
 	range_ring.visible = true
-	range_ring.global_position = Vector3(p.x, terrain.height_at(p.x, p.z) + 0.25, p.z)
+	range_ring.global_position = Vector3(p.x, terrain.walk_height(p.x, p.z) + 0.25, p.z)
 	range_ring.scale = Vector3(r, 1, r)
+	if _ring_flat == null:
+		_ring_flat = range_ring.mesh
+	# a tower's range runs over hills, banks and cliffs; the small mark under an enemy stays flat
+	var key := Vector3(p.x, p.z, r) if r > 2.0 else Vector3.ZERO
+	if key != _ring_key:
+		_ring_key = key
+		range_ring.mesh = _ring_mesh(p, r) if r > 2.0 else _ring_flat
 	(range_ring.material_override as ShaderMaterial).set_shader_parameter("col", c)
 
 ## Room the hero keeps around its spot: no prop is scattered inside it.
@@ -1289,6 +1335,7 @@ func _call_wave() -> void:
 		groups.append({"type": g[0], "left": int(g[1]), "interval": float(g[2]), "delay": float(g[3]), "path": int(g[4]), "timer": 0.0})
 	wave_timer = wave_wait
 	hud.set_wave(wave_idx + 1, -1 if Game.endless else waves.size())
+	region.on_wave(wave_idx + 1)
 	_update_wave_preview()
 	var last := wave_idx == waves.size() - 1 and not Game.endless
 	if Game.endless:
@@ -1351,6 +1398,7 @@ func _update_hud() -> void:
 		(d["label"] as Label).text = "" if spell_cd[id] <= 0.0 else str(int(ceil(spell_cd[id])))
 		var btn: Button = d["button"]
 		btn.modulate = Color(1.25, 1.15, 0.8) if targeting == id else Color.WHITE
+	hud.set_phenomenon(region.d, region.phase, region.waves_ahead(), region.t, region.t / float(region.d.get("time", 1.0)))
 	if hud.radial.visible:
 		hud.radial.refresh_enabled(gold)
 	var big: Enemy = null
@@ -1372,6 +1420,7 @@ func add_gold(n: int, at := Vector3.ZERO, popup := true) -> void:
 
 func on_enemy_killed(e: Enemy) -> void:
 	enemies.erase(e)
+	region.on_kill(e)
 	run_kills += 1
 	run_gold += int(e.d["gold"])  # (daily "horde" keeps the bounties as they are)
 	add_gold(int(e.d["gold"]), e.global_position)
@@ -1470,8 +1519,6 @@ func _on_tap(sp: Vector2) -> void:
 			_select_plot(best)
 		return
 	if selection.get("kind", "") == "hero" and hero and hero.alive:
-		if terrain.in_water(gp.x, gp.z) and terrain.path_dist(gp.x, gp.z) > 2.0:
-			return
 		var b: Rect2 = cam_rig.bounds
 		gp.x = clampf(gp.x, b.position.x, b.end.x)
 		gp.z = clampf(gp.z, b.position.y, b.end.y)

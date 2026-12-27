@@ -458,6 +458,31 @@ const UPGRADES := [
 ## The main campaign ends at the capital (epilogue, "kingdom saved"); regions after it are bonus.
 const FINAL_LEVEL := 9
 
+## What happens in a region with every third wave (scripts/level/phenomena.gd). "short" goes on the
+## banner, "desc" on the card; time = seconds it lasts.
+const PHENOMENA := {
+	"twinfords": {"id": "flood", "name": "강물 범람", "short": "다리 위의 적이 느려집니다", "icon": "ph_flood", "color": Color(0.55, 0.85, 1.0), "time": 20.0, "sound": "slam",
+		"desc": "강물이 다리까지 차올라 다리를 건너는 지상 적이 절반 속도로 느려집니다. 다리 곁에 화력을 모아 두세요."},
+	"frostwind": {"id": "blizzard", "name": "눈보라", "short": "타워 사거리 감소 · 적도 느려집니다", "icon": "ph_blizzard", "color": Color(0.8, 0.93, 1.0), "time": 18.0, "sound": "frost",
+		"desc": "눈보라가 시야를 가려 타워 사거리가 15% 줄지만, 적도 22% 느려집니다. 길에 바짝 붙은 부지와 병사가 믿음직합니다."},
+	"moonwood": {"id": "moon", "name": "보름달", "short": "마법 피해 증가 · 늑대와 박쥐가 빨라집니다", "icon": "ph_moon", "color": Color(0.85, 0.9, 1.0), "time": 20.0, "sound": "star",
+		"desc": "달빛에 숨은 적이 모두 드러나고 마법사 탑의 피해가 30% 커집니다. 대신 늑대와 박쥐가 25% 빨라집니다."},
+	"trollgorge": {"id": "rocks", "name": "낙석", "short": "표시된 곳에 바위가 떨어집니다", "icon": "ph_rocks", "color": Color(1.0, 0.75, 0.45), "time": 16.0, "sound": "slam",
+		"desc": "협곡 벽이 무너져 길 위로 바위가 떨어집니다. 맞으면 적도 아군도 크게 다치니, 붉은 원 안의 병사와 영웅을 물리세요."},
+	"citadel": {"id": "lava", "name": "용암 분출", "short": "용암이 길을 불태웁니다", "icon": "ph_lava", "color": Color(1.0, 0.55, 0.3), "time": 18.0, "sound": "boom",
+		"desc": "용암 호수에서 불덩이가 솟아 길에 떨어지고, 떨어진 자리는 한동안 불탑니다. 적을 불길 위에 붙잡아 두면 큰 피해를 줍니다."},
+	"falls": {"id": "spray", "name": "치유의 물보라", "short": "아군이 회복하고 포병이 느려집니다", "icon": "ph_spray", "color": Color(0.65, 1.0, 0.92), "time": 20.0, "sound": "levelup",
+		"desc": "폭포의 물보라가 영웅과 병사를 1초에 6%씩 회복시킵니다. 대신 화약이 젖어 포병 요새의 공격이 25% 느려집니다."},
+	"temple": {"id": "haunt", "name": "망령의 시간", "short": "쓰러진 적이 해골로 일어납니다", "icon": "ph_haunt", "color": Color(0.65, 1.0, 0.78), "time": 16.0, "sound": "magic",
+		"desc": "망령이 깨어난 동안 쓰러진 지상 적이 해골 병사로 다시 일어납니다(최대 6). 광역 공격과 병사로 두 번째 물결에 대비하세요."},
+	"harbor": {"id": "ships", "name": "습격선 포격", "short": "바닷가 타워가 포격을 받습니다", "icon": "ph_ships", "color": Color(1.0, 0.7, 0.55), "time": 14.0, "sound": "horn",
+		"desc": "바다의 습격선이 바닷가에 가장 가까운 타워 둘을 노려 포를 쏩니다. 맞은 타워는 5초 동안 공격을 멈춥니다. 안쪽 부지에도 화력을 나눠 두세요."},
+	"capital": {"id": "bell", "name": "수비대 출격", "short": "수도 수비대가 성문을 나섭니다", "icon": "ph_bell", "color": Color(1.0, 0.85, 0.45), "time": 24.0, "sound": "horn",
+		"desc": "수도의 종이 울리면 수비대 넷이 성문 앞에 나와 길을 막습니다. 그 뒤를 받칠 타워가 있으면 더 오래 버팁니다."},
+	"hollow": {"id": "dark", "name": "심연의 어둠", "short": "영웅 곁의 타워만 멀리 봅니다", "icon": "ph_dark", "color": Color(0.8, 0.65, 1.0), "time": 18.0, "sound": "magic",
+		"desc": "어둠이 내려 타워 사거리가 25% 줄어듭니다. 빛을 든 영웅에게서 8m 안에 있는 타워는 줄지 않으니, 영웅을 화력 곁에 두세요."},
+}
+
 ## Rune plots: a build plot on an old rune strengthens whatever tower stands on it. Two or three in
 ## each region (one in the first), mostly on spots that would not be the first choice otherwise.
 ## Third entry of a plot in LEVELS; Terrain and the road decide where plots can be, see

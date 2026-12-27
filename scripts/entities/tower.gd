@@ -40,7 +40,7 @@ func data() -> Dictionary:
 	return DB.TOWERS[type]
 
 func range_r() -> float:
-	return stats["range"]
+	return stats["range"] * LevelMain.I.region.range_k(self)
 
 func sell_value() -> int:
 	return int(invested * (0.8 if DB.up("salvage") else 0.6))
@@ -312,14 +312,29 @@ func _process(delta: float) -> void:
 	if type == "barracks":
 		_barracks_tick(delta)
 		return
+	if jam_t > 0.0:
+		jam_t -= delta
+		_jam_fx -= delta
+		if _jam_fx <= 0.0:
+			_jam_fx = 0.45
+			LevelMain.I.fx.smoke(global_position + Vector3(0, 2.6, 0), 0.8)
+		return
 	cd -= delta
 	if cd <= 0.0:
 		var tgt := _find_target(range_r())
 		if tgt:
-			cd = stats["rate"]
+			cd = stats["rate"] * LevelMain.I.region.rate_k(self)
 			_fire(tgt)
 		else:
 			cd = 0.1
+
+## Hit by a ship's cannon (Phenomena): the crew is busy putting out the fire.
+var jam_t := 0.0
+var _jam_fx := 0.0
+
+func jam(s: float) -> void:
+	jam_t = maxf(jam_t, s)
+	LevelMain.I.overlay.float_text(global_position + Vector3(0, 3.4, 0), "공격 중단!", Color(1.0, 0.6, 0.4), 1.0)
 
 ## Target priority: "first" (furthest along the path), "strong" (highest HP), "close" (nearest).
 var priority := "first"
@@ -387,7 +402,7 @@ func _aim_units(p: Vector3, seek: float, speed: float) -> void:
 		tw.parallel().tween_property(tilt, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 func _roll() -> float:
-	return randf_range(stats["dmg"][0], stats["dmg"][1])
+	return randf_range(stats["dmg"][0], stats["dmg"][1]) * LevelMain.I.region.dmg_k(self)
 
 func _fire(tgt: Enemy) -> void:
 	var fx := LevelMain.I.fx
