@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """docs/itch의 글(.md)을 한 화면에 모아 docs/itch/preview.html로 만듭니다.
-"HTML 복사"를 누르면 itch.io 편집기의 HTML 보기에 붙여 넣을 코드가 복사됩니다(그림은 itch.io에 따로 올림).
+"HTML 복사"를 누르면 itch.io 편집기의 HTML 보기에 붙여 넣을 코드가 복사됩니다. 그림 자리는
+[ 파일 이름 ]으로 나오니 itch.io에서 그 자리에 올립니다.
 --check: preview.html이 글과 같은지만 봅니다."""
 import html
 import os
@@ -69,12 +70,14 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;bo
 button{font:inherit;padding:6px 14px;border:0;border-radius:6px;background:#2f5fd0;color:#fff;cursor:pointer}
 img{max-width:100%;border-radius:6px}a{color:#2f5fd0}
 table{border-collapse:collapse;display:block;overflow-x:auto}td,th{border:1px solid #d9dde5;padding:6px 10px;text-align:left}
-h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{background:#eef0f4;padding:1px 5px;border-radius:4px}
+h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}.kind{color:#5a6070}code{background:#eef0f4;padding:1px 5px;border-radius:4px}
 </style><main>
 """
 TAIL = """</main><script>
 document.querySelectorAll("button").forEach(b=>b.onclick=async()=>{
-  const t=b.closest("section").querySelector("article").innerHTML.trim();
+  const c=b.closest("section").querySelector("article").cloneNode(true);
+  c.querySelectorAll("img").forEach(i=>i.replaceWith("[ "+i.getAttribute("src").split("/").pop()+" ]"));
+  const t=c.innerHTML.trim();
   try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();document.execCommand("copy");a.remove()}
   b.textContent="복사했습니다";setTimeout(()=>b.textContent="HTML 복사",1500)})
 </script></html>
@@ -85,7 +88,12 @@ def build():
     s = HEAD + "<nav>" + "".join('<a href="#%s">%s</a>' % (p.replace("/", "-"), t) for p, t in PAGES) + "</nav>\n"
     for p, t in PAGES:
         md = open(os.path.join(ROOT, p + ".md"), encoding="utf-8").read()
-        s += '<section id="%s"><header><span>%s</span><button>HTML 복사</button></header><article>\n%s\n</article></section>\n' % (p.replace("/", "-"), t, convert(md))
+        # Devlog의 제목과 글 종류는 itch.io에서 따로 넣는 칸이라 복사할 본문에서 뺍니다
+        top = ""
+        if md.startswith("# "):
+            title, kind, md = md.split("\n\n", 2)
+            top = "<h1>%s</h1><p class=\"kind\">%s</p>" % (inline(title[2:]), inline(kind))
+        s += '<section id="%s"><header><span>%s</span><button>HTML 복사</button></header>%s<article>\n%s\n</article></section>\n' % (p.replace("/", "-"), t, top, convert(md))
     return s + TAIL
 
 

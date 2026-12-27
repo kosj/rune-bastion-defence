@@ -7,7 +7,7 @@
 | 올릴 파일 | `build/itch/`(아래 명령으로 만듦. 저장소에는 넣지 않음) |
 | 상점 페이지 글 | `page_en.md`, `page_ko.md` |
 | Devlog 세 편 | `devlog/01_launch`, `02_regions`, `03_browser`(각각 `_en`, `_ko`) |
-| 붙여 넣기 화면 | `preview.html`: 브라우저에서 열어 "HTML 복사"를 누르고 itch.io 편집기의 HTML 보기에 붙임 |
+| 붙여 넣기 화면 | `preview.html`: 브라우저에서 열어 "HTML 복사"를 누르고 itch.io 편집기의 HTML 보기에 붙임. 그림 자리는 `[ 파일 이름 ]`으로 나오니 거기에 그림을 올림 |
 | 그림 | `media/`: 커버, 스크린샷, GIF, 짧은 영상 |
 
 ## 1. 팔기 전에 정할 것

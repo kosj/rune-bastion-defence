@@ -120,7 +120,7 @@ def make_cover():
 
 CAPTIONS = {
     "siege": "Hold the road",
-    "harbor": "Every region has its own event",
+    "harbor": "Events change the battlefield",
     "lava": "The land fights too",
     "moonwood": "Lead a hero in the field",
     "boss_troll": "Four bosses",

@@ -11,12 +11,12 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;bo
 button{font:inherit;padding:6px 14px;border:0;border-radius:6px;background:#2f5fd0;color:#fff;cursor:pointer}
 img{max-width:100%;border-radius:6px}a{color:#2f5fd0}
 table{border-collapse:collapse;display:block;overflow-x:auto}td,th{border:1px solid #d9dde5;padding:6px 10px;text-align:left}
-h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{background:#eef0f4;padding:1px 5px;border-radius:4px}
+h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}.kind{color:#5a6070}code{background:#eef0f4;padding:1px 5px;border-radius:4px}
 </style><main>
 <nav><a href="#page_en">상점 페이지 (영어)</a><a href="#page_ko">상점 페이지 (한국어)</a><a href="#devlog-01_launch_en">Devlog 1 출시 (영어)</a><a href="#devlog-01_launch_ko">Devlog 1 출시 (한국어)</a><a href="#devlog-02_regions_en">Devlog 2 지역 설계 (영어)</a><a href="#devlog-02_regions_ko">Devlog 2 지역 설계 (한국어)</a><a href="#devlog-03_browser_en">Devlog 3 브라우저 로딩 (영어)</a><a href="#devlog-03_browser_ko">Devlog 3 브라우저 로딩 (한국어)</a></nav>
 <section id="page_en"><header><span>상점 페이지 (영어)</span><button>HTML 복사</button></header><article>
 <p><strong>Tower placement is only half the battle. The land has the other half.</strong></p>
-<p>Rune Bastion is a 3D fantasy tower defense. Goblins, orcs and the dead are marching on the capital, and eleven regions stand in their way. Each region has its own terrain and its own event that changes the battlefield every third wave: a river floods its bridges, a blizzard cuts the range of your towers, a raider ship opens fire on the coast.</p>
+<p>Rune Bastion is a 3D fantasy tower defense. Goblins, orcs and the dead are marching on the capital, and eleven regions stand in their way. Each has its own terrain, and after the first one each has an event that changes the battlefield every third wave: a river floods its bridges, a blizzard cuts the range of your towers, a raider ship opens fire on the coast.</p>
 <p><strong>Play the demo in your browser, right on this page.</strong> The full game is a download for Windows and Linux.</p>
 <h2>What you do</h2>
 <ul><li>Build and upgrade four kinds of towers: archers, barracks, mages and artillery. Each one ends in one of two specializations with its own ability.</li><li>Choose where to build with care. Plots on old runes add range, damage or speed, but they are rarely the most obvious spot.</li><li>Lead a hero in the field. Move, block the road, cast two skills and spend talent points between battles.</li><li>Call meteors and reinforcements when the line is about to break.</li><li>Call the next wave early for extra gold, if you dare.</li></ul>
@@ -34,7 +34,7 @@ h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{backgro
 </article></section>
 <section id="page_ko"><header><span>상점 페이지 (한국어)</span><button>HTML 복사</button></header><article>
 <p><strong>타워를 어디에 짓느냐가 절반, 나머지 절반은 땅이 정합니다.</strong></p>
-<p>룬 바스티온은 3D 판타지 타워 디펜스입니다. 고블린과 오크, 죽은 자들이 왕도를 향해 오고, 그 길목에 지역 열한 곳이 있습니다. 지역마다 지형이 다르고, 세 웨이브마다 전장을 바꾸는 현상이 찾아옵니다. 강물이 다리까지 차오르고, 눈보라가 타워의 사거리를 줄이고, 바다에서 습격선이 포를 쏩니다.</p>
+<p>룬 바스티온은 3D 판타지 타워 디펜스입니다. 고블린과 오크, 죽은 자들이 왕도를 향해 오고, 그 길목에 지역 열한 곳이 있습니다. 지역마다 지형이 다르고, 두 번째 지역부터는 세 웨이브마다 전장을 바꾸는 현상이 찾아옵니다. 강물이 다리까지 차오르고, 눈보라가 타워의 사거리를 줄이고, 바다에서 습격선이 포를 쏩니다.</p>
 <p><strong>체험판은 이 페이지에서 바로 할 수 있습니다.</strong> 정식판은 윈도우와 리눅스용 다운로드입니다.</p>
 <h2>하는 일</h2>
 <ul><li>궁수 탑, 병영, 마법사 탑, 포병 요새를 짓고 강화합니다. 마지막에는 두 갈래 전문화 중 하나를 고르고, 전문화마다 특수 능력이 있습니다.</li><li>지을 자리를 고릅니다. 룬이 새겨진 부지는 사거리나 피해, 공격 속도를 올려 주지만, 대개 가장 먼저 눈이 가는 자리는 아닙니다.</li><li>영웅을 직접 움직입니다. 길을 막고, 스킬 두 개를 쓰고, 전투가 끝나면 재능 포인트를 나눕니다.</li><li>방어선이 무너질 때 유성과 증원군을 부릅니다.</li><li>자신 있으면 다음 웨이브를 일찍 불러 골드를 더 받습니다.</li></ul>
@@ -50,14 +50,12 @@ h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{backgro
 <p>Godot 4.7로 만들었습니다. 일부는 생성형 AI로 만들었습니다. 3D 모델과 세계 지도 그림은 VARCO, 음성과 효과음, 대부분의 음악은 ElevenLabs로 만들었고, 코드와 글은 AI 도우미의 도움을 받아 썼습니다. 그 뒤 모두 다듬고 게임 안에서 맞췄습니다. 쓴 도구와 라이선스는 다운로드에 든 LICENSES.txt에 있습니다.</p>
 <p>브라우저 체험판은 익명 플레이 통계(어느 지역을 했고 이겼는지 등)를 Google Analytics로 보냅니다. PC판은 아무것도 보내지 않습니다.</p>
 </article></section>
-<section id="devlog-01_launch_en"><header><span>Devlog 1 출시 (영어)</span><button>HTML 복사</button></header><article>
-<h1>Rune Bastion is out: free browser demo, full game for Windows and Linux</h1>
-<p><em>Post type on itch.io: Major Update or Launch</em></p>
+<section id="devlog-01_launch_en"><header><span>Devlog 1 출시 (영어)</span><button>HTML 복사</button></header><h1>Rune Bastion is out: free browser demo, full game for Windows and Linux</h1><p class="kind"><em>Post type on itch.io: Major Update or Launch</em></p><article>
 <p>Rune Bastion is a 3D fantasy tower defense about reading the land. It is out today.</p>
 <ul><li><strong>The demo</strong> runs in your browser, on the game's page. It has the first three regions, two heroes, all four towers and all eight specializations. There is nothing to install and no time limit.</li><li><strong>The full game</strong> is a download for Windows and Linux: eleven regions, four heroes, four bosses, Endless mode and a new Daily Challenge every day.</li></ul>
 <p><img src="media/boss_troll.gif" alt="The Troll Lord on the bridge"></p>
 <h2>What makes it different</h2>
-<p>Most tower defense maps are a road with free spots beside it. Here every region has an event that comes every third wave, and you know it is coming. In Twin Fords the river rises over the bridges and slows whatever crosses them, so you want firepower there before the third wave. In Shadow Hollow the darkness shortens the range of every tower, except the ones near your hero, who carries a light.</p>
+<p>Most tower defense maps are a road with free spots beside it. Here, every region after the first has an event that comes every third wave, and you know it is coming. In Twin Fords the river rises over the bridges and slows whatever crosses them, so you want firepower there before the third wave. In Shadow Hollow the darkness shortens the range of every tower, except the ones near your hero, who carries a light.</p>
 <p><img src="media/harbor.gif" alt="Raiders shell the coast in Storm Harbor"></p>
 <p>Some building plots lie on old runes that add range, damage or speed. We put them on spots you would not pick first, so each one is a small question: is the bonus worth a worse position?</p>
 <h2>Bring your progress along</h2>
@@ -67,14 +65,12 @@ h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{backgro
 <p>Please tell us in the comments where you lost, and with which towers. That is the most useful thing we can hear right now.</p>
 <p><em>Parts of the game were made with generative AI (3D models, voices, sound effects and most of the music). The page lists the tools.</em></p>
 </article></section>
-<section id="devlog-01_launch_ko"><header><span>Devlog 1 출시 (한국어)</span><button>HTML 복사</button></header><article>
-<h1>룬 바스티온 출시: 체험판은 브라우저에서 무료, 정식판은 윈도우와 리눅스</h1>
-<p><em>itch.io 글 종류: Major Update or Launch</em></p>
+<section id="devlog-01_launch_ko"><header><span>Devlog 1 출시 (한국어)</span><button>HTML 복사</button></header><h1>룬 바스티온 출시: 체험판은 브라우저에서 무료, 정식판은 윈도우와 리눅스</h1><p class="kind"><em>itch.io 글 종류: Major Update or Launch</em></p><article>
 <p>룬 바스티온은 땅을 읽는 3D 판타지 타워 디펜스입니다. 오늘 출시합니다.</p>
 <ul><li><strong>체험판</strong>은 게임 페이지에서 바로 실행됩니다. 지역 세 곳과 영웅 두 명, 타워 네 종류와 전문화 여덟 가지가 모두 들어 있습니다. 설치할 것도 시간 제한도 없습니다.</li><li><strong>정식판</strong>은 윈도우와 리눅스용 다운로드입니다. 지역 열한 곳, 영웅 네 명, 보스 넷, 무한 모드와 매일 바뀌는 오늘의 도전이 있습니다.</li></ul>
 <p><img src="media/boss_troll.gif" alt="다리 위의 트롤 군주"></p>
 <h2>무엇이 다른가</h2>
-<p>타워 디펜스의 맵은 대개 길 하나와 그 옆의 빈자리입니다. 룬 바스티온에서는 지역마다 세 웨이브에 한 번씩 현상이 찾아오고, 언제 올지 미리 알 수 있습니다. 쌍둥이 여울에서는 강물이 다리까지 차올라 다리를 건너는 적이 느려집니다. 그래서 셋째 웨이브 전에 다리 곁에 화력을 모아 두게 됩니다. 그림자 심연에서는 어둠이 내려 타워의 사거리가 짧아지는데, 빛을 든 영웅 곁의 타워만 그대로입니다.</p>
+<p>타워 디펜스의 맵은 대개 길 하나와 그 옆의 빈자리입니다. 룬 바스티온에서는 두 번째 지역부터 세 웨이브에 한 번씩 현상이 찾아오고, 언제 올지 미리 알 수 있습니다. 쌍둥이 여울에서는 강물이 다리까지 차올라 다리를 건너는 적이 느려집니다. 그래서 셋째 웨이브 전에 다리 곁에 화력을 모아 두게 됩니다. 그림자 심연에서는 어둠이 내려 타워의 사거리가 짧아지는데, 빛을 든 영웅 곁의 타워만 그대로입니다.</p>
 <p><img src="media/harbor.gif" alt="폭풍 항구의 습격선 포격"></p>
 <p>몇몇 부지에는 사거리나 피해, 공격 속도를 올려 주는 룬이 새겨져 있습니다. 룬은 일부러 첫 번째로 고르지 않을 자리에 두었습니다. 자리가 조금 나빠도 룬을 쓸지, 부지마다 작은 고민이 생깁니다.</p>
 <h2>진행은 그대로 이어집니다</h2>
@@ -84,9 +80,7 @@ h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{backgro
 <p>어느 지역에서 어떤 타워로 졌는지 댓글로 알려 주세요. 지금 가장 도움이 되는 이야기입니다.</p>
 <p><em>게임의 일부(3D 모델, 음성, 효과음, 대부분의 음악)는 생성형 AI로 만들었습니다. 쓴 도구는 페이지에 적어 두었습니다.</em></p>
 </article></section>
-<section id="devlog-02_regions_en"><header><span>Devlog 2 지역 설계 (영어)</span><button>HTML 복사</button></header><article>
-<h1>Eleven regions, ten events: making the map fight back</h1>
-<p><em>Post type on itch.io: Game Design. Good timing: one to two weeks after launch.</em></p>
+<section id="devlog-02_regions_en"><header><span>Devlog 2 지역 설계 (영어)</span><button>HTML 복사</button></header><h1>Eleven regions, ten events: making the map fight back</h1><p class="kind"><em>Post type on itch.io: Game Design. Good timing: one to two weeks after launch.</em></p><article>
 <p>An early version of Rune Bastion had eleven regions that all played the same. Code looked for free ground beside the road and put building plots there. It worked, and it was dull: every region had the same plots with different grass.</p>
 <p>This is what we changed.</p>
 <h2>1. The land came first</h2>
@@ -103,9 +97,7 @@ h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{backgro
 <p>Playing eleven regions by hand after every change takes too long, so two simulated players do it: one plays well, one plays like a first-timer who often builds at random and reacts late. If the first-timer suddenly loses far more often in one region, we look at that region again.</p>
 <p>Which event caught you out? Tell us below.</p>
 </article></section>
-<section id="devlog-02_regions_ko"><header><span>Devlog 2 지역 설계 (한국어)</span><button>HTML 복사</button></header><article>
-<h1>지역 열한 곳, 현상 열 가지: 땅이 끼어드는 맵 만들기</h1>
-<p><em>itch.io 글 종류: Game Design. 올리기 좋은 때: 출시 1~2주 뒤</em></p>
+<section id="devlog-02_regions_ko"><header><span>Devlog 2 지역 설계 (한국어)</span><button>HTML 복사</button></header><h1>지역 열한 곳, 현상 열 가지: 땅이 끼어드는 맵 만들기</h1><p class="kind"><em>itch.io 글 종류: Game Design. 올리기 좋은 때: 출시 1~2주 뒤</em></p><article>
 <p>초기의 룬 바스티온은 지역이 열한 곳인데 하는 일은 모두 같았습니다. 코드가 길 옆의 빈 땅을 찾아 부지를 놓았기 때문입니다. 잘 돌아가기는 했지만 재미가 없었습니다. 풀 색만 다르고 자리는 다 비슷했습니다.</p>
 <p>그래서 이렇게 바꿨습니다.</p>
 <h2>1. 땅부터 정했습니다</h2>
@@ -122,9 +114,7 @@ h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{backgro
 <p>고칠 때마다 지역 열한 곳을 직접 다 해 보기에는 시간이 너무 걸려서, 가상의 플레이어 둘이 대신합니다. 하나는 잘하는 사람이고, 하나는 자주 아무 데나 짓고 늦게 반응하는 처음 하는 사람입니다. 처음 하는 쪽이 어느 지역에서 갑자기 많이 지면 그 지역을 다시 봅니다.</p>
 <p>어느 현상에 가장 크게 당했는지 댓글로 알려 주세요.</p>
 </article></section>
-<section id="devlog-03_browser_en"><header><span>Devlog 3 브라우저 로딩 (영어)</span><button>HTML 복사</button></header><article>
-<h1>From 42 seconds to 7: loading a 3D game in the browser</h1>
-<p><em>Post type on itch.io: Tech Discussion. Good timing: three to four weeks after launch.</em></p>
+<section id="devlog-03_browser_en"><header><span>Devlog 3 브라우저 로딩 (영어)</span><button>HTML 복사</button></header><h1>From 42 seconds to 7: loading a 3D game in the browser</h1><p class="kind"><em>Post type on itch.io: Tech Discussion. Good timing: three to four weeks after launch.</em></p><article>
 <p>The Rune Bastion demo is a full 3D Godot 4.7 game in a browser tab. The first web build took 41.6 seconds to reach the title screen on a 20 Mbit/s connection. Now it takes about 7. The game did not get smaller or uglier along the way. This is what helped.</p>
 <table><tr><th>20 Mbit/s, desktop Chrome</th><th>Title screen</th><th>First battle ready</th></tr><tr><td>One big file</td><td>41.6 s</td><td>41.6 s</td></tr><tr><td>Split in two</td><td>9.6 s</td><td>34.6 s</td></tr><tr><td>Split in five</td><td>7.3 s</td><td>24.9 s</td></tr><tr><td>+ smaller engine</td><td>6.7–7.0 s</td><td>25.3–25.8 s</td></tr></table>
 <p>(The last two rows are the same within what the test varies from run to run, except for the engine download itself.)</p>
@@ -140,9 +130,7 @@ h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{backgro
 <p><img src="media/moonwood.gif" alt="Moonwood in the full game"></p>
 <p>Questions about any of this are welcome in the comments.</p>
 </article></section>
-<section id="devlog-03_browser_ko"><header><span>Devlog 3 브라우저 로딩 (한국어)</span><button>HTML 복사</button></header><article>
-<h1>42초에서 7초로: 브라우저에서 3D 게임을 빨리 여는 법</h1>
-<p><em>itch.io 글 종류: Tech Discussion. 올리기 좋은 때: 출시 3~4주 뒤</em></p>
+<section id="devlog-03_browser_ko"><header><span>Devlog 3 브라우저 로딩 (한국어)</span><button>HTML 복사</button></header><h1>42초에서 7초로: 브라우저에서 3D 게임을 빨리 여는 법</h1><p class="kind"><em>itch.io 글 종류: Tech Discussion. 올리기 좋은 때: 출시 3~4주 뒤</em></p><article>
 <p>룬 바스티온 체험판은 Godot 4.7로 만든 3D 게임을 브라우저 탭에서 그대로 돌립니다. 첫 웹 빌드는 20Mbps 회선에서 타이틀이 뜨기까지 41.6초가 걸렸습니다. 지금은 7초쯤입니다. 그 사이 화질을 낮추지는 않았습니다. 도움이 된 것들을 적습니다.</p>
 <table><tr><th>20Mbps, 데스크톱 크롬</th><th>타이틀 화면</th><th>첫 전투 시작 가능</th></tr><tr><td>한 덩어리</td><td>41.6초</td><td>41.6초</td></tr><tr><td>둘로 나눔</td><td>9.6초</td><td>34.6초</td></tr><tr><td>다섯으로 나눔</td><td>7.3초</td><td>24.9초</td></tr><tr><td>+ 가벼운 엔진</td><td>6.7~7.0초</td><td>25.3~25.8초</td></tr></table>
 <p>(마지막 두 줄의 첫 전투 시간 차이는 잴 때마다 흔들리는 범위 안입니다.)</p>
@@ -160,7 +148,9 @@ h1{font-size:26px;line-height:1.3}h2{font-size:20px;margin-top:28px}code{backgro
 </article></section>
 </main><script>
 document.querySelectorAll("button").forEach(b=>b.onclick=async()=>{
-  const t=b.closest("section").querySelector("article").innerHTML.trim();
+  const c=b.closest("section").querySelector("article").cloneNode(true);
+  c.querySelectorAll("img").forEach(i=>i.replaceWith("[ "+i.getAttribute("src").split("/").pop()+" ]"));
+  const t=c.innerHTML.trim();
   try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();document.execCommand("copy");a.remove()}
   b.textContent="복사했습니다";setTimeout(()=>b.textContent="HTML 복사",1500)})
 </script></html>

@@ -11,7 +11,7 @@ Rune Bastion is a 3D fantasy tower defense about reading the land. It is out tod
 
 ## What makes it different
 
-Most tower defense maps are a road with free spots beside it. Here every region has an event that comes every third wave, and you know it is coming. In Twin Fords the river rises over the bridges and slows whatever crosses them, so you want firepower there before the third wave. In Shadow Hollow the darkness shortens the range of every tower, except the ones near your hero, who carries a light.
+Most tower defense maps are a road with free spots beside it. Here, every region after the first has an event that comes every third wave, and you know it is coming. In Twin Fords the river rises over the bridges and slows whatever crosses them, so you want firepower there before the third wave. In Shadow Hollow the darkness shortens the range of every tower, except the ones near your hero, who carries a light.
 
 ![Raiders shell the coast in Storm Harbor](../media/harbor.gif)
 

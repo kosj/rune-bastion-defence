@@ -47,6 +47,8 @@ func _process(delta: float) -> void:
 	if L == null or not is_instance_valid(L.cam_rig):
 		return
 	if not on:
+		for k in DB.ENEMIES:
+			L.seen[k] = true  # no "new enemy" cards over the picture
 		if L.state == "won" or L.state == "lost":
 			print("REC MISSED the moment never came")
 			RenderingServer.render_loop_enabled = true
@@ -184,6 +186,8 @@ func _act(L: LevelMain, what: String) -> void:
 				L.hero.skill2_cd = 0.0
 				L.hero.cast_skill2()
 		"build":
+			args["ai"] = "off"  # (the AI closes any open menu)
+			L.gold = maxi(L.gold, 300)
 			# the build menu on the free plot nearest the picture's middle
 			var best := -1
 			for i in L.plots.size():

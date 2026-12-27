@@ -834,7 +834,7 @@ func set_phenomenon(d: Dictionary, phase: String, ahead: int, secs: float, k: fl
 	match phase:
 		"warn": txt = tr("%d초 뒤") % ceili(secs)
 		"on": txt = ""
-		_: txt = tr("%d웨이브 뒤") % ahead
+		_: txt = tr("다음 웨이브") if ahead == 1 else tr("%d웨이브 뒤") % ahead
 	if phen_sub.text != txt:
 		phen_sub.text = txt
 	phen_sub.visible = phase != "on"

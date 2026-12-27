@@ -212,11 +212,15 @@ void fragment() {
 	return t
 
 ## Breaks a label's text only at spaces (Hangul would otherwise split mid-word), for a fixed width.
+## The text is translated first: with line breaks in it, the label could not find its translation
+## (the region events' and hero rank notices stayed Korean in English).
 static func wrap_words(l: Label, width: float) -> void:
 	var f := l.get_theme_font("font")
 	var fs := l.get_theme_font_size("font_size")
 	var out := ""
 	var line := ""
+	if l.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED:
+		l.text = TranslationServer.translate(l.text)
 	for w in l.text.split(" ", false):
 		var cand: String = w if line == "" else line + " " + w
 		if line != "" and f.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:

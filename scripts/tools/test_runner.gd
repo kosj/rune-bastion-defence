@@ -1037,7 +1037,7 @@ func _smart_tick(delta: float) -> void:
 		return
 	Engine.time_scale = float(args.get("speed", "6"))
 	_ai_cd -= delta
-	if _ai_cd <= 0.0:
+	if _ai_cd <= 0.0 and args.get("ai", "") != "off":
 		_ai_cd = 2.5 if _casual() else 0.35
 		var limit := mini(L.plots.size(), int(args.get("base_towers", "5")) + int((L.wave_idx + 1) * float(args.get("tower_rate", "0.7"))))
 		var want := _desired_type(L)
@@ -1247,6 +1247,23 @@ func _selftest() -> void:
 	Game._apply_config(cf)
 	ok = ok and Game.stars.size() == DB.LEVELS.size() and Game.stars[4] == 3 and Game.stars[5] == 0
 	print("SELFTEST old save stars=", Game.stars, " unlocked6=", Game.unlocked(5), " unlocked7=", Game.unlocked(6))
+	# notices broken into lines by hand must be broken after translation, or they stay Korean
+	Lang.apply("en")
+	var lines: Array = ["영웅 화면에서 재능 포인트를 사용하세요", "전문화한 타워를 다시 탭하면 특수 능력을 배울 수 있어요."]
+	for ph in DB.PHENOMENA.values():
+		lines.append(ph["desc"])
+	var left := 0
+	for txt: String in lines:
+		var wl := UI.ink(txt, 16)
+		UI.wrap_words(wl, 240.0)
+		for c in String(TranslationServer.translate(wl.text)):
+			if c >= "가" and c <= "힣":
+				left += 1
+				break
+		wl.free()
+	Lang.apply("ko")
+	ok = ok and left == 0
+	print("SELFTEST notices left untranslated: ", left)
 	# playtest log code: gzip + base64 round trip
 	Game.playlog = [{"lv": 3, "r": "lost", "wv": 7, "lw": {"7": 12}, "tw": ["ar3", "ma2"]}]
 	var pcode := Game.playlog_code()

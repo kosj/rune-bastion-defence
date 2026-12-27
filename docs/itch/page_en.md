@@ -1,6 +1,6 @@
 **Tower placement is only half the battle. The land has the other half.**
 
-Rune Bastion is a 3D fantasy tower defense. Goblins, orcs and the dead are marching on the capital, and eleven regions stand in their way. Each region has its own terrain and its own event that changes the battlefield every third wave: a river floods its bridges, a blizzard cuts the range of your towers, a raider ship opens fire on the coast.
+Rune Bastion is a 3D fantasy tower defense. Goblins, orcs and the dead are marching on the capital, and eleven regions stand in their way. Each has its own terrain, and after the first one each has an event that changes the battlefield every third wave: a river floods its bridges, a blizzard cuts the range of your towers, a raider ship opens fire on the coast.
 
 **Play the demo in your browser, right on this page.** The full game is a download for Windows and Linux.
 
