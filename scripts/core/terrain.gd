@@ -361,8 +361,12 @@ func _build_mesh() -> void:
 	mat.set_shader_parameter("sand_col", th["sand"])
 	if land and not land.waters.is_empty():
 		mat.set_shader_parameter("sand_col", Land.KINDS[land.waters[0]["kind"]]["shore"])
+		if land.d.has("shore"):
+			mat.set_shader_parameter("sand_col", land.d["shore"])
 		var below: Color = Land.KINDS[land.waters[0]["kind"]]["deep"]
 		mat.set_shader_parameter("depth_col", below.lerp(Color(0.03, 0.03, 0.05), 0.75))
+	if land and not land.paved.is_empty():
+		mat.set_shader_parameter("pave_tex", load("res://assets/textures/terrain_cobble.png"))
 	mat.set_shader_parameter("snow_top", 1.0 if theme == "snow" else 0.0)
 	mat.set_shader_parameter("cloud_strength", 0.12 if theme in ["night", "swamp", "necro"] else 0.24)
 	mi.material_override = mat
@@ -475,6 +479,7 @@ render_mode diffuse_burley, specular_disabled;
 uniform sampler2D detail : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grass_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D dirt_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D pave_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 grass_tint : source_color = vec3(1.0);
 uniform vec3 dirt_tint : source_color = vec3(1.0);
 uniform vec4 colorize = vec4(0.0);
@@ -495,6 +500,9 @@ void fragment() {
 	float lum = dot(g, vec3(0.3, 0.59, 0.11));
 	g = mix(g, colorize.rgb * lum * 2.0, colorize.a);
 	vec3 d = texture(dirt_tex, uv * 1.1 + vec2(n2 * 0.05)).rgb * dirt_tint * (0.9 + 0.2 * n);
+	if (UV.x > 0.01) {
+		d = mix(d, texture(pave_tex, uv * 0.9).rgb * dirt_tint * (0.9 + 0.2 * n), smoothstep(0.35, 0.65, UV.x + (n2 - 0.5) * 0.5));
+	}
 	float pw = max(COLOR.a, UV.x);
 	float edge = smoothstep(0.42, 0.6, pw + (n2 - 0.5) * 0.4);
 	vec3 c = mix(g, d, edge);
@@ -706,14 +714,17 @@ func scatter_decor(defs: Array, seed_val: int) -> void:
 			decor_xf[name] = []
 		(decor_xf[name] as Array).append_array(xf)
 		# low quality (phones): only trees and houses keep shadow-map shadows; small props skip the shadow pass
-		var shadows: bool = region != "tiny" and (Game.high_quality or name.begins_with("tree") or name == "house")
-		var em: Material = null  # one themed material for all the parts of a model
-		for part in (_decor_cells(xf) if _heavy(name) else [xf]):
-			var mmi := Assets.multimesh(name, part, self, shadows)
-			if mmi and name in ["lamp", "crystals", "house", "barrels", "fence"] and decor_snow > 0.0:
-				mmi.material_overlay = Assets.snow_overlay()
-			elif mmi and (decor_colorize.a > 0.0 or decor_snow > 0.0):
-				if em == null:
-					em = Assets.env_material(mmi.multimesh.mesh, decor_colorize, decor_snow)
-				if em:
-					mmi.material_override = em
+		put(name, xf, region != "tiny" and (Game.high_quality or name.begins_with("tree") or name == "house"))
+
+## Draws copies of a model in the colours of the region.
+func put(name: String, xf: Array, shadows: bool) -> void:
+	var em: Material = null  # one themed material for all the parts of a model
+	for part in (_decor_cells(xf) if _heavy(name) else [xf]):
+		var mmi := Assets.multimesh(name, part, self, shadows)
+		if mmi and name in ["lamp", "crystals", "house", "barrels", "fence"] and decor_snow > 0.0:
+			mmi.material_overlay = Assets.snow_overlay()
+		elif mmi and (decor_colorize.a > 0.0 or decor_snow > 0.0):
+			if em == null:
+				em = Assets.env_material(mmi.multimesh.mesh, decor_colorize, decor_snow)
+			if em:
+				mmi.material_override = em

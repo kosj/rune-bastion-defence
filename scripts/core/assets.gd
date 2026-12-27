@@ -373,6 +373,19 @@ void fragment() {
 }
 """
 
+static var _dark := {}
+
+## A model's own material, blackened (the troll fortress is the castle's twin in black stone).
+static func dark_stone(m: Mesh) -> Material:
+	var src := m.surface_get_material(0) as StandardMaterial3D if m else null
+	if src == null:
+		return null
+	if not _dark.has(src):
+		var d := src.duplicate() as StandardMaterial3D
+		d.albedo_color = Color(0.3, 0.25, 0.3)
+		_dark[src] = d
+	return _dark[src]
+
 ## Overlay pass that dusts any mesh (towers, castle, characters) with snow on upward faces.
 static func snow_overlay() -> ShaderMaterial:
 	if _snow_overlay:

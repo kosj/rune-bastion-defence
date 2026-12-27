@@ -11,6 +11,7 @@ var _tele_cd := 0.0
 var stats: Dictionary
 var invested := 0
 var plot: Vector2
+var rune := ""     # the rune under this plot (DB.RUNES)
 var model: Node3D
 var units: Array = []
 var crystal: Node3D
@@ -27,7 +28,8 @@ func setup(p_type: String, p_plot: Vector2) -> void:
 	type = p_type
 	plot = p_plot
 	position = Vector3(plot.x, LevelMain.I.terrain.height_at(plot.x, plot.y), plot.y)
-	stats = DB.tower_stats(type, 1, "")
+	rune = LevelMain.I.rune_at(plot)
+	stats = DB.tower_stats(type, 1, "", rune)
 	invested = stats["cost"]
 	_build_model(true)
 	if type == "barracks":
@@ -55,7 +57,7 @@ func next_cost() -> int:
 
 func upgrade() -> void:
 	level += 1
-	stats = DB.tower_stats(type, level, "")
+	stats = DB.tower_stats(type, level, "", rune)
 	invested += stats["cost"]
 	_build_model(true)
 	if type == "barracks":
@@ -65,7 +67,7 @@ func apply_mastery(id: String) -> void:
 	mastery = id
 	var md := DB.mastery_def(type, id)
 	invested += md["cost"]
-	stats = DB.tower_stats(type, 3, id)
+	stats = DB.tower_stats(type, 3, id, rune)
 	level = 4
 	_build_model(true)
 	if type == "barracks":

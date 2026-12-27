@@ -303,6 +303,31 @@ func telegraph(pos: Vector3, r: float, t: float, c: Color) -> void:
 		disc.queue_free())
 
 ## Persistent bonfire: looping flames + smoke and a flickering warm light.
+## Foot of a waterfall: a low cloud of spray (or heat and sparks where lava falls).
+func spray(pos: Vector3, width: float, c: Color, hot := false) -> void:
+	var p := CPUParticles3D.new()
+	p.fixed_fps = 24
+	p.amount = maxi(5, int((7 if hq else 4) * width * 0.6))
+	p.lifetime = 1.9
+	p.preprocess = 1.9
+	p.mesh = _pmesh("fx_glow") if hot else _pmesh("fx_smoke_flip", false, true)
+	p.direction = Vector3.UP
+	p.spread = 32.0
+	p.initial_velocity_min = 0.5
+	p.initial_velocity_max = 1.3
+	p.gravity = Vector3(0, -0.15, 0.12) if not hot else Vector3(0, 0.7, 0)
+	p.scale_amount_min = 0.16 if hot else 1.3
+	p.scale_amount_max = 0.34 if hot else 2.2
+	p.scale_amount_curve = _curve("puff")
+	p.color_ramp = _grad("spray" + c.to_html(), [Color(c.r, c.g, c.b, 0.0), Color(c.r, c.g, c.b, 1.0 if hot else 0.34), Color(c.r, c.g, c.b, 0.0)])
+	p.anim_speed_min = 1.0
+	p.anim_speed_max = 1.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(width * 0.5, 0.1, 0.5)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	p.global_position = pos + Vector3(0, 0.3, 0.3)
+
 func campfire(pos: Vector3) -> void:
 	var fire := CPUParticles3D.new()
 	fire.fixed_fps = 30

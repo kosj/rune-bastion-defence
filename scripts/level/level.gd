@@ -18,6 +18,7 @@ var enemies: Array = []
 var soldiers: Array = []
 var towers := {}
 var plots: Array = []
+var plot_runes: Array = []   # per plot: "" or a key of DB.RUNES
 var gold := 0
 var lives := 20
 var wave_idx := -1
@@ -137,7 +138,9 @@ func _ready() -> void:
 	add_child(fx)
 	var b: Array = def["bounds"]
 	var bounds := Rect2(b[0], b[2], b[1] - b[0], b[3] - b[2])
-	plots = _auto_plots(def["plots_auto"], bounds)
+	for pd: Array in def["plots"]:
+		plots.append(Vector2(pd[0], pd[1]))
+		plot_runes.append(pd[2] if pd.size() > 2 else "")
 	var keep := []
 	for lp in paths:
 		var s: Vector2 = (lp as LanePath).pts[0]
@@ -152,6 +155,8 @@ func _ready() -> void:
 	terrain.setup(paths, plots, def["theme"], bounds, keep, land)
 	_place_landmarks()
 	_place_plots()
+	_theme_decor(def["theme"])
+	Scenery.build(self)
 	_place_vignette(bounds)
 	_place_events(bounds)
 	# the hero's spot is chosen after the plots and set pieces and kept clear of props
@@ -387,55 +392,11 @@ const DARK_FILL := {
 	"necro": [Color(0.6, 0.6, 0.82), 0.62, Color(1.0, 0.94, 0.9), 0.45],
 }
 
-func _auto_plots(n: int, bounds: Rect2) -> Array:
-	var land := Land.of(def["id"])
-	var cands := []
-	var x := bounds.position.x + 2.0
-	while x <= bounds.end.x - 2.0:
-		var z := bounds.position.y + 2.0
-		while z <= bounds.end.y - 1.0:
-			var p := Vector2(x, z)
-			var dmin := 1e9
-			var score := 0.0
-			for lp in paths:
-				dmin = minf(dmin, (lp as LanePath).closest(p).x)
-			if dmin >= 3.6 and dmin <= 5.4:
-				for lp in paths:
-					var pts: PackedVector2Array = (lp as LanePath).pts
-					for i in range(0, pts.size(), 2):
-						if pts[i].distance_to(p) < 7.5:
-							score += 1.0
-				var ok := true
-				for lp in paths:
-					if (lp as LanePath).pts[0].distance_to(p) < 7.0:
-						ok = false
-				var endp: Vector2 = (paths[0] as LanePath).pts[(paths[0] as LanePath).pts.size() - 1]
-				if endp.distance_to(p) < 9.0:
-					ok = false
-				if ok and land:
-					for w in land.waters.size():
-						if float(land.waters[w]["y"]) < 1.0 and land.water_dist(w, p.x, p.y, dmin) < 2.3:
-							ok = false
-					if land.rise(p.x, p.y, dmin) > 0.5 and Land.dist(land.highs[0]["s"], p.x, p.y, dmin) < -1.5:
-						ok = false
-				if ok:
-					cands.append([score + randf() * 0.01, p])
-			z += 1.0
-		x += 1.0
-	cands.sort_custom(func(a, b): return a[0] > b[0])
-	var out := []
-	for c in cands:
-		var p: Vector2 = c[1]
-		var good := true
-		for q in out:
-			if (q as Vector2).distance_to(p) < 4.4:
-				good = false
-				break
-		if good:
-			out.append(p)
-		if out.size() >= n:
-			break
-	return out
+func rune_at(p: Vector2) -> String:
+	for i in plots.size():
+		if (plots[i] as Vector2).distance_squared_to(p) < 0.25:
+			return plot_runes[i]
+	return ""
 
 func _place_landmarks() -> void:
 	# castle at path end, facing incoming path
@@ -1025,6 +986,11 @@ func _place_plots() -> void:
 	for p in plots:
 		# signpost faces roughly toward the camera side for readability
 		_plot_xf.append(Transform3D(Basis(Vector3.UP, randf_range(-0.6, 0.6)), Vector3(p.x, terrain.height_at(p.x, p.y), p.y)))
+		var rune := rune_at(p)
+		if rune != "":
+			# the old rune glows in the ground around the plot, also when a tower stands on it
+			var c: Color = DB.RUNES[rune]["color"]
+			_rune_disc(Vector3(p.x, terrain.height_at(p.x, p.y) + 0.07, p.y), 5.6, Color(c.r, c.g, c.b, 0.85))
 	_plot_mmi = Assets.multimesh("plot", _plot_xf, world, Game.high_quality)
 	if _plot_mmi:
 		_theme_overlay(_plot_mmi)
@@ -1038,7 +1004,7 @@ func set_plot_visible(i: int, v: bool) -> void:
 		xf = xf.scaled_local(Vector3(0.001, 0.001, 0.001))
 	_plot_mmi.multimesh.set_instance_transform(i, xf)
 
-func _decorate(theme: String) -> void:
+func _theme_decor(theme: String) -> void:
 	match theme:
 		"autumn":
 			terrain.decor_colorize = Color(0.95, 0.45, 0.14, 0.75)
@@ -1053,6 +1019,8 @@ func _decorate(theme: String) -> void:
 			terrain.decor_colorize = Color(0.3, 0.5, 0.38, 0.45)
 		"necro":
 			terrain.decor_colorize = Color(0.42, 0.3, 0.32, 0.85)
+
+func _decorate(theme: String) -> void:
 	var round_n := 26
 	var pine_n := 26
 	match theme:
@@ -1549,6 +1517,9 @@ func _select_plot(i: int) -> void:
 		var c: int = DB.TOWERS[t]["levels"][0]["cost"]
 		opts.append({"id": "build_" + t, "icon": Assets.tex("tower_%s_1" % t), "label": str(c), "coin": true, "cost": c, "enabled": gold >= c})
 	hud.radial.open(Vector3(p.x, terrain.height_at(p.x, p.y) + 0.5, p.y), opts)
+	if plot_runes[i] != "":
+		var rd: Dictionary = DB.RUNES[plot_runes[i]]
+		hud.show_info(rd["name"], rd["desc"])
 	if tutorial_step == 0:
 		hud.show_hint("")
 
@@ -1576,6 +1547,8 @@ func _select_tower(i: int) -> void:
 	hud.radial.open(t.global_position + Vector3(0, 1.5, 0), opts)
 	_show_range(t.global_position, t.range_r())
 	var sp := _tower_special_text(t.stats)
+	if t.rune != "":
+		sp = "◆ " + tr(DB.RUNES[t.rune]["name"]) + (" · " + sp if sp != "" else "")
 	if t.ability != "":
 		sp = ("◆ " + tr(DB.ability_def(t.type, t.mastery)["name"])) + (" · " + sp if sp != "" else "")
 	hud.show_info(_tower_title(t), sp, _tower_stats(t.type, t.stats))
@@ -1664,18 +1637,24 @@ func _on_radial_preview(id: String) -> void:
 	if kind == "plot":
 		var p: Vector2 = plots[selection["idx"]]
 		var t := id.trim_prefix("build_")
+		var rune: String = plot_runes[selection["idx"]]
 		var s: Dictionary = DB.TOWERS[t]["levels"][0]
+		var sr := DB.tower_stats(t, 1, "", rune)
+		if rune != "":
+			_show_range(Vector3(p.x, 0, p.y), sr["range"], DB.RUNES[rune]["color"])
+			hud.show_info(DB.TOWERS[t]["name"], "◆ " + tr(DB.RUNES[rune]["name"]) + "\n" + tr(DB.TOWERS[t]["desc"]), _tower_stats(t, sr, DB.tower_stats(t, 1, "")))
+			return
 		_show_range(Vector3(p.x, 0, p.y), s["range"], Color(0.5, 1.0, 0.6))
 		hud.show_info(DB.TOWERS[t]["name"], DB.TOWERS[t]["desc"], _tower_stats(t, s))
 	elif kind == "tower":
 		var tw: Tower = towers[selection["idx"]]
 		if id == "upgrade":
-			var s2 := DB.tower_stats(tw.type, tw.level + 1, "")
+			var s2 := DB.tower_stats(tw.type, tw.level + 1, "", tw.rune)
 			_show_range(tw.global_position, s2["range"], Color(0.5, 1.0, 0.6))
 			hud.show_info(tr("업그레이드 → Lv.%d") % (tw.level + 1), _tower_special_text(s2), _tower_stats(tw.type, s2, tw.stats))
 		elif id.begins_with("mastery_"):
 			var mid := id.trim_prefix("mastery_")
-			var s3 := DB.tower_stats(tw.type, 3, mid)
+			var s3 := DB.tower_stats(tw.type, 3, mid, tw.rune)
 			var md := DB.mastery_def(tw.type, mid)
 			_show_range(tw.global_position, s3["range"], md["tint"])
 			hud.show_info(md["name"], md["desc"], _tower_stats(tw.type, s3, tw.stats))

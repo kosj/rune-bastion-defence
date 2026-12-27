@@ -13,7 +13,7 @@ class_name PackChunks
 ##   towers index_towers.pck     tower levels 2-3 (upgrades), the troll and his club: completes the
 ##                               3D title
 ##   world  index_world.pck      everything else: later enemies (and the shieldbearer's shield),
-##                               the river maps' bridge, bosses, the other heroes (Aldric with his title picture: the menu
+##                               the bridge and the cobblestones, bosses, the other heroes (Aldric with his title picture: the menu
 ##                               chunk is at its cap; the title shows Kael's picture until then)
 ##
 ## Rules (checked by tools/split_pck.py and tools/check_chunks.sh):
@@ -56,7 +56,7 @@ const DATA := {
 			"assets/characters/sapper*", "assets/characters/shade*", "assets/models/w_shield*",
 			"assets/characters/bat*", "assets/characters/wyvern*", "assets/characters/aldric*",
 			"assets/models/w_hammer*", "assets/models/w_pshield*", "assets/ui/backdrop/menu_aldric.*",
-			"assets/models/bridge*",
+			"assets/models/bridge*", "assets/textures/terrain_cobble*",
 			"assets/audio/music/battle_dark.*", "assets/audio/music/battle_river.*",
 			"assets/audio/music/battle_night.*", "assets/audio/music/boss.*"
 		]

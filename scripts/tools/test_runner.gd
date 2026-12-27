@@ -562,6 +562,7 @@ func _process(delta: float) -> void:
 			LevelMain.I.cam_rig.zoom = float(args.get("zoom", "40"))
 			LevelMain.I.cam_rig.target = Vector3(b.get_center().x, 0, b.get_center().y)
 			LevelMain.I.cam_rig._pos = LevelMain.I.cam_rig.target
+			LevelMain.I.cam_rig._apply(0.0)
 			LevelMain.I.hud.root.visible = args.get("hud", "1") == "1"
 			LevelMain.I.hud.world_ui.visible = LevelMain.I.hud.root.visible
 			LevelMain.I.hud.overlay.visible = args.get("hud", "1") == "1"
